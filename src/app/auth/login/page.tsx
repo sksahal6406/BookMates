@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/hooks/use-toast'
 import { Suspense } from 'react'
 
@@ -14,32 +13,90 @@ function LoginContent() {
   const { addToast } = useToast()
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
+  const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const supabase = createClient()
+  const switchMode = (next: 'password' | 'otp') => {
+    setMode(next)
+    setOtpStep('request')
+    setError('')
+    setCode('')
+  }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
 
     try {
-      if (mode === 'password') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) throw error
-      } else {
-        const { error } = await supabase.auth.signInWithOtp({ email })
-        if (error) throw error
-        addToast({ title: 'OTP sent', description: 'Check your email for the login link', variant: 'success' })
-        return
-      }
+      const res = await fetch('/api/auth/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Login failed')
+
       router.push(redirectTo)
       router.refresh()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed'
+      setError(message)
+      addToast({ title: 'Error', description: message, variant: 'destructive' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleRequestCode = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const res = await fetch('/api/auth/otp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, purpose: 'login' }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to send code')
+
+      setOtpStep('verify')
+      addToast({ title: 'Code sent', description: 'Check your email for the 6-digit code', variant: 'success' })
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to send code'
+      setError(message)
+      addToast({ title: 'Error', description: message, variant: 'destructive' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const res = await fetch('/api/auth/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, code, purpose: 'login' }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Invalid or expired code')
+
+      router.push(redirectTo)
+      router.refresh()
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Invalid or expired code'
       setError(message)
       addToast({ title: 'Error', description: message, variant: 'destructive' })
     } finally {
@@ -56,10 +113,10 @@ function LoginContent() {
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
             </svg>
-            BookShare
+            ShelfShare
           </Link>
           <h2 className="mt-6 text-3xl font-bold text-neutral-900">Welcome back</h2>
-          <p className="mt-2 text-neutral-600">Sign in to continue to BookShare</p>
+          <p className="mt-2 text-neutral-600">Sign in to continue to ShelfShare</p>
         </div>
 
         <div className="bg-white py-8 px-6 shadow-sm rounded-xl border border-neutral-200">
@@ -69,11 +126,9 @@ function LoginContent() {
                 type="button"
                 role="radio"
                 aria-checked={mode === 'password'}
-                onClick={() => { setMode('password'); setError('') }}
+                onClick={() => switchMode('password')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors ${
-                  mode === 'password'
-                    ? 'bg-white text-primary shadow-sm'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                  mode === 'password' ? 'bg-white text-primary shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
                 Password
@@ -82,44 +137,42 @@ function LoginContent() {
                 type="button"
                 role="radio"
                 aria-checked={mode === 'otp'}
-                onClick={() => { setMode('otp'); setError('') }}
+                onClick={() => switchMode('otp')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors ${
-                  mode === 'otp'
-                    ? 'bg-white text-primary shadow-sm'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                  mode === 'otp' ? 'bg-white text-primary shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Email Link (OTP)
+                Email code
               </button>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
-              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
-                {error}
+          {mode === 'password' ? (
+            <form onSubmit={handlePasswordSubmit} className="space-y-5">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                  Email address
+                </label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  placeholder="you@example.com"
+                  disabled={loading}
+                />
               </div>
-            )}
 
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1.5">
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
-                placeholder="you@example.com"
-                disabled={loading}
-              />
-            </div>
-
-            {mode === 'password' && (
               <div>
                 <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-1.5">
                   Password
@@ -137,39 +190,110 @@ function LoginContent() {
                   disabled={loading}
                 />
               </div>
-            )}
 
-            <div className="flex items-center justify-between">
-              <Link
-                href="/auth/forgot-password"
-                className="text-sm text-primary hover:text-accent font-medium"
+              <div className="flex items-center justify-between">
+                <Link href="/auth/forgot-password" className="text-sm text-primary hover:text-accent font-medium">
+                  Forgot password?
+                </Link>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Forgot password?
-              </Link>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  {mode === 'otp' ? 'Sending...' : 'Signing in...'}
-                </span>
-              ) : (
-                mode === 'otp' ? 'Send Magic Link' : 'Sign in'
+                {loading ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+          ) : otpStep === 'request' ? (
+            <form onSubmit={handleRequestCode} className="space-y-5">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                  {error}
+                </div>
               )}
-            </button>
-          </form>
+
+              <div>
+                <label htmlFor="otp-email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                  Email address
+                </label>
+                <input
+                  id="otp-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  placeholder="you@example.com"
+                  disabled={loading}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Sending code...' : 'Send code'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyCode} className="space-y-5">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <p className="text-sm text-neutral-600">
+                We sent a 6-digit code to <span className="font-medium">{email}</span>.
+              </p>
+
+              <div>
+                <label htmlFor="code" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                  Verification code
+                </label>
+                <input
+                  id="code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow text-center text-2xl tracking-[0.5em] font-mono"
+                  placeholder="000000"
+                  disabled={loading}
+                />
+                <p className="mt-1 text-xs text-neutral-500">Expires in 10 minutes</p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || code.length !== 6}
+                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Verifying...' : 'Verify & sign in'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOtpStep('request')}
+                className="w-full text-sm text-primary hover:text-accent font-medium"
+                disabled={loading}
+              >
+                Use a different email
+              </button>
+            </form>
+          )}
         </div>
 
         <p className="text-center text-sm text-neutral-600">
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
           <Link href="/auth/signup" className="font-medium text-primary hover:text-accent">
             Sign up
           </Link>

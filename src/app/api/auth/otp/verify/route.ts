@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma/client"
+import { verifyEmailOtp } from "@/lib/auth/otp"
+import { signAccessToken } from "@/lib/auth/jwt"
+import { issueRefreshToken } from "@/lib/auth/tokens"
+import { setAuthCookies } from "@/lib/auth/cookies"
+import { toPublicUser } from "@/lib/auth/serialize"
+
+const otpVerifySchema = z
+  .object({
+    email: z.string().email("Invalid email address"),
+    code: z.string().length(6, "Code must be 6 digits"),
+    purpose: z.enum(["register", "login"]),
+    name: z.string().min(2).max(100).optional(),
+  })
+  .refine((data) => data.purpose !== "register" || Boolean(data.name), {
+    message: "Name is required to register",
+    path: ["name"],
+  })
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { email, code, purpose, name } = otpVerifySchema.parse(body)
+
+    const valid = await verifyEmailOtp(email, purpose, code)
+    if (!valid) {
+      return NextResponse.json({ error: "Invalid or expired code" }, { status: 400 })
+    }
+
+    let profile = await prisma.userProfile.findUnique({ where: { email } })
+
+    if (purpose === "register") {
+      if (profile) {
+        return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 })
+      }
+      profile = await prisma.userProfile.create({
+        data: { email, name, emailVerified: true, pointsBalance: 100 },
+      })
+    } else {
+      if (!profile) {
+        return NextResponse.json({ error: "No account found with this email" }, { status: 404 })
+      }
+    }
+
+    const accessToken = await signAccessToken({ sub: profile.id, email: profile.email })
+    const refreshToken = await issueRefreshToken(profile.id)
+
+    const cookieStore = await cookies()
+    setAuthCookies(cookieStore, { accessToken, refreshToken })
+
+    return NextResponse.json({
+      message: purpose === "register" ? "Account created successfully" : "Signed in successfully",
+      user: toPublicUser(profile),
+    })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: "Validation failed", details: error.flatten().fieldErrors },
+        { status: 400 }
+      )
+    }
+
+    console.error("OTP verify error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

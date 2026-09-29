@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shelfshare-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shelfshare
+      POSTGRES_PASSWORD: shelfshare
+      POSTGRES_DB: shelfshare
+    ports:
+      - "5432:5432"
+    volumes:
+      - shelfshare_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shelfshare -d shelfshare"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: shelfshare-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+
+volumes:
+  shelfshare_postgres_data:

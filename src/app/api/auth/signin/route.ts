@@ -1,11 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma/client"
+import { verifyPassword } from "@/lib/auth/password"
+import { signAccessToken } from "@/lib/auth/jwt"
+import { issueRefreshToken } from "@/lib/auth/tokens"
+import { setAuthCookies } from "@/lib/auth/cookies"
+import { toPublicUser } from "@/lib/auth/serialize"
 
 const signinSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
 })
 
 export async function POST(request: NextRequest) {
@@ -13,53 +18,36 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, password } = signinSchema.parse(body)
 
-    const cookieStore = await cookies()
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll()
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (error) {
+    const profile = await prisma.userProfile.findUnique({ where: { email } })
+    if (!profile || !profile.passwordHash) {
       return NextResponse.json(
-        { error: error.message },
+        { error: "Invalid email or password. This account may only support sign-in with a one-time code." },
         { status: 401 }
       )
     }
+    if (!(await verifyPassword(password, profile.passwordHash))) {
+      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 })
+    }
+
+    const accessToken = await signAccessToken({ sub: profile.id, email: profile.email })
+    const refreshToken = await issueRefreshToken(profile.id)
+
+    const cookieStore = await cookies()
+    setAuthCookies(cookieStore, { accessToken, refreshToken })
 
     return NextResponse.json({
-      message: 'Signed in successfully',
-      user: data.user,
-      session: data.session,
+      message: "Signed in successfully",
+      user: toPublicUser(profile),
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: 'Validation failed', details: error.flatten().fieldErrors },
+        { error: "Validation failed", details: error.flatten().fieldErrors },
         { status: 400 }
       )
     }
 
-    console.error('Signin error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    console.error("Signin error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

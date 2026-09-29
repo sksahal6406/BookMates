@@ -1,8 +1,8 @@
-# BookShare - Product Requirements Document (PRD)
+# ShelfShare - Product Requirements Document (PRD)
 
 ## 1. Executive Summary
 
-**Product Name:** BookShare  
+**Product Name:** ShelfShare  
 **Tagline:** Share stories, not shelves  
 **MVP Scope:** Peer-to-peer book borrowing platform for Ahmedabad (3km radius)  
 **Platform:** Web (React/Next.js) — Mobile app post-MVP  
@@ -12,7 +12,7 @@
 
 ## 2. Problem Statement
 
-Readers in Ahmedabad want access to more books without buying new ones. Physical libraries are limited, buying is expensive, and existing sharing platforms don't exist locally. BookShare connects book owners with nearby borrowers through a trust-based, points-driven system.
+Readers in Ahmedabad want access to more books without buying new ones. Physical libraries are limited, buying is expensive, and existing sharing platforms don't exist locally. ShelfShare connects book owners with nearby borrowers through a trust-based, points-driven system.
 
 ---
 

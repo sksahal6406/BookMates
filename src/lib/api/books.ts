@@ -1,63 +1,28 @@
-import { createClient } from '@/lib/supabase/client'
-import type {
-  Book,
-  BookWithDistance,
-  NearbyBooksParams,
-  Transaction,
-  UserProfile,
-  PointsLedger,
-} from '@/lib/supabase/database.types'
+// Server-only data layer — talks to Postgres directly via Prisma.
+// Do not import this from client components; call it from route handlers
+// or server components instead.
 
-const supabase = createClient()
+import { writeFile, mkdir } from "fs/promises"
+import { join } from "path"
+import { prisma } from "@/lib/prisma/client"
+import { getSessionUser } from "@/lib/auth/session"
+import type { Book, Transaction, PointsLedger, BookCondition, Prisma } from "@prisma/client"
 
-export async function getNearbyBooks(params: NearbyBooksParams): Promise<BookWithDistance[]> {
-  const {
-    latitude,
-    longitude,
-    radius_meters = 3000,
-    genre,
-    language,
-    condition,
-    max_deposit,
-    min_deposit,
-    limit = 20,
-    offset = 0,
-  } = params
+export interface NearbyBooksParams {
+  latitude: number
+  longitude: number
+  radiusMeters?: number
+  genre?: string
+  language?: string
+  condition?: BookCondition
+  maxDeposit?: number
+  minDeposit?: number
+  limit?: number
+  offset?: number
+}
 
-  let query = supabase
-    .from('books')
-    .select(`
-      *,
-      owner:user_profiles(*)
-    `)
-    .eq('status', 'available')
-    .gte('deposit_points', min_deposit ?? 0)
-
-  if (max_deposit) {
-    query = query.lte('deposit_points', max_deposit)
-  }
-  if (genre) {
-    query = query.contains('genre', [genre])
-  }
-  if (language) {
-    query = query.eq('language', language)
-  }
-  if (condition) {
-    query = query.eq('condition', condition)
-  }
-
-  const { data, error } = await query
-    .range(offset, offset + limit - 1)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-
-  const booksWithDistance = (data as Book[]).map(book => ({
-    ...book,
-    distance_km: calculateDistance(latitude, longitude, book.latitude, book.longitude),
-  }))
-
-  return booksWithDistance.filter(b => b.distance_km * 1000 <= radius_meters)
+export interface BookWithDistance extends Book {
+  distanceKm: number
 }
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -74,169 +39,138 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * c
 }
 
+async function requireSessionUserId(): Promise<string> {
+  const session = await getSessionUser()
+  if (!session) throw new Error("Not authenticated")
+  return session.id
+}
+
+export async function getNearbyBooks(params: NearbyBooksParams): Promise<BookWithDistance[]> {
+  const {
+    latitude,
+    longitude,
+    radiusMeters = 3000,
+    genre,
+    language,
+    condition,
+    maxDeposit,
+    minDeposit,
+    limit = 20,
+    offset = 0,
+  } = params
+
+  const books = await prisma.book.findMany({
+    where: {
+      status: "available",
+      depositPoints: { gte: minDeposit ?? 0, ...(maxDeposit ? { lte: maxDeposit } : {}) },
+      ...(genre ? { genre: { has: genre } } : {}),
+      ...(language ? { language } : {}),
+      ...(condition ? { condition } : {}),
+    },
+    include: { owner: true },
+    orderBy: { createdAt: "desc" },
+    skip: offset,
+    take: limit,
+  })
+
+  return books
+    .map((book) => ({
+      ...book,
+      distanceKm: calculateDistance(latitude, longitude, book.latitude, book.longitude),
+    }))
+    .filter((b) => b.distanceKm * 1000 <= radiusMeters)
+}
+
 export async function getBookById(id: string): Promise<Book | null> {
-  const { data, error } = await supabase
-    .from('books')
-    .select(`
-      *,
-      owner:user_profiles(*)
-    `)
-    .eq('id', id)
-    .single()
-
-  if (error) return null
-  return data as Book
+  return prisma.book.findUnique({ where: { id }, include: { owner: true } })
 }
 
-export async function getUserProfile(userId: string): Promise<UserProfile | null> {
-  const { data, error } = await supabase
-    .from('user_profiles')
-    .select('*')
-    .eq('id', userId)
-    .single()
-
-  if (error) return null
-  return data as UserProfile
+export async function getUserProfile(userId: string) {
+  return prisma.userProfile.findUnique({ where: { id: userId } })
 }
 
-export async function getCurrentUserProfile(): Promise<UserProfile | null> {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
-  return getUserProfile(user.id)
+export async function getCurrentUserProfile() {
+  const session = await getSessionUser()
+  if (!session) return null
+  return getUserProfile(session.id)
 }
 
-export async function createBook(book: Omit<Book, 'id' | 'created_at' | 'updated_at' | 'owner'>): Promise<Book> {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-
-  const { data, error } = await supabase
-    .from('books')
-    .insert({ ...book, owner_id: user.id })
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Book
+export async function createBook(
+  book: Omit<Prisma.BookUncheckedCreateInput, "ownerId">
+): Promise<Book> {
+  const userId = await requireSessionUserId()
+  return prisma.book.create({ data: { ...book, ownerId: userId } })
 }
 
-export async function updateBook(id: string, updates: Partial<Book>): Promise<Book> {
-  const { data, error } = await supabase
-    .from('books')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Book
+export async function updateBook(
+  id: string,
+  updates: Prisma.BookUncheckedUpdateInput
+): Promise<Book> {
+  return prisma.book.update({ where: { id }, data: updates })
 }
 
 export async function deleteBook(id: string): Promise<void> {
-  const { error } = await supabase.from('books').delete().eq('id', id)
-  if (error) throw error
+  await prisma.book.delete({ where: { id } })
 }
 
 export async function getUserBooks(userId: string): Promise<Book[]> {
-  const { data, error } = await supabase
-    .from('books')
-    .select('*')
-    .eq('owner_id', userId)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return data as Book[]
+  return prisma.book.findMany({ where: { ownerId: userId }, orderBy: { createdAt: "desc" } })
 }
 
-export async function requestBorrow(bookId: string, message?: string): Promise<Transaction> {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
+export async function requestBorrow(bookId: string): Promise<Transaction> {
+  const userId = await requireSessionUserId()
 
-  const { data: book } = await supabase.from('books').select('deposit_points, owner_id').eq('id', bookId).single()
-  if (!book) throw new Error('Book not found')
+  const book = await prisma.book.findUnique({ where: { id: bookId } })
+  if (!book) throw new Error("Book not found")
 
-  const { data: profile } = await supabase.from('user_profiles').select('points_balance').eq('id', user.id).single()
-  if (!profile || profile.points_balance < book.deposit_points) {
-    throw new Error('Insufficient points for deposit')
+  const profile = await prisma.userProfile.findUnique({ where: { id: userId } })
+  if (!profile || profile.pointsBalance < book.depositPoints) {
+    throw new Error("Insufficient points for deposit")
   }
 
-  const { data, error } = await supabase
-    .from('transactions')
-    .insert({
-      book_id: bookId,
-      borrower_id: user.id,
-      owner_id: book.owner_id,
-      deposit_points: book.deposit_points,
-      status: 'requested',
-      due_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-    })
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Transaction
+  return prisma.transaction.create({
+    data: {
+      bookId,
+      borrowerId: userId,
+      ownerId: book.ownerId,
+      depositPoints: book.depositPoints,
+      status: "requested",
+      dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    },
+  })
 }
 
 export async function approveBorrow(transactionId: string): Promise<Transaction> {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ status: 'approved', approved_at: new Date().toISOString() })
-    .eq('id', transactionId)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Transaction
+  return prisma.transaction.update({
+    where: { id: transactionId },
+    data: { status: "approved", approvedAt: new Date() },
+  })
 }
 
 export async function confirmHandoff(transactionId: string): Promise<Transaction> {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ status: 'borrowed', borrowed_at: new Date().toISOString() })
-    .eq('id', transactionId)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Transaction
+  return prisma.transaction.update({
+    where: { id: transactionId },
+    data: { status: "borrowed", borrowedAt: new Date() },
+  })
 }
 
 export async function initiateReturn(transactionId: string): Promise<Transaction> {
-  const { data, error } = await supabase
-    .from('transactions')
-    .update({ status: 'returned', returned_at: new Date().toISOString() })
-    .eq('id', transactionId)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data as Transaction
+  return prisma.transaction.update({
+    where: { id: transactionId },
+    data: { status: "returned", returnedAt: new Date() },
+  })
 }
 
 export async function getUserTransactions(userId: string, asBorrower = true): Promise<Transaction[]> {
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      book:books(*),
-      borrower:user_profiles!transactions_borrower_id_fkey(*),
-      owner:user_profiles!transactions_owner_id_fkey(*)
-    `)
-    .eq(asBorrower ? 'borrower_id' : 'owner_id', userId)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return data as Transaction[]
+  return prisma.transaction.findMany({
+    where: asBorrower ? { borrowerId: userId } : { ownerId: userId },
+    include: { book: true, borrower: true, owner: true },
+    orderBy: { requestedAt: "desc" },
+  })
 }
 
 export async function getPointsLedger(userId: string): Promise<PointsLedger[]> {
-  const { data, error } = await supabase
-    .from('points_ledger')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return data as PointsLedger[]
+  return prisma.pointsLedger.findMany({ where: { userId }, orderBy: { createdAt: "desc" } })
 }
 
 export async function submitReview(
@@ -244,50 +178,39 @@ export async function submitReview(
   rating: number,
   comment: string | null
 ): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
+  const userId = await requireSessionUserId()
 
-  const { data: txn } = await supabase
-    .from('transactions')
-    .select('borrower_id, owner_id')
-    .eq('id', transactionId)
-    .single()
+  const txn = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!txn) throw new Error("Transaction not found")
 
-  if (!txn) throw new Error('Transaction not found')
+  const isBorrower = txn.borrowerId === userId
+  const toUserId = isBorrower ? txn.ownerId : txn.borrowerId
 
-  const isBorrower = txn.borrower_id === user.id
-  const toUserId = isBorrower ? txn.owner_id : txn.borrower_id
-
-  const { error } = await supabase.from('reviews').insert({
-    transaction_id: transactionId,
-    from_user_id: user.id,
-    to_user_id: toUserId,
-    rating,
-    comment,
+  await prisma.review.create({
+    data: { transactionId, fromUserId: userId, toUserId, rating, comment },
   })
 
-  if (error) throw error
-
-  const updateField = isBorrower ? 'borrower_rating' : 'owner_rating'
-  const reviewField = isBorrower ? 'borrower_review' : 'owner_review'
-
-  await supabase
-    .from('transactions')
-    .update({ [updateField]: rating, [reviewField]: comment })
-    .eq('id', transactionId)
+  await prisma.transaction.update({
+    where: { id: transactionId },
+    data: isBorrower
+      ? { borrowerRating: rating, borrowerReview: comment }
+      : { ownerRating: rating, ownerReview: comment },
+  })
 }
 
+const UPLOAD_DIR = join(process.cwd(), "public", "uploads", "books")
+
 export async function uploadBookPhotos(files: File[]): Promise<string[]> {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
+  const userId = await requireSessionUserId()
+
+  await mkdir(UPLOAD_DIR, { recursive: true })
 
   const urls: string[] = []
   for (const file of files) {
-    const path = `${user.id}/${Date.now()}-${file.name}`
-    const { data, error } = await supabase.storage.from('book-photos').upload(path, file)
-    if (error) throw error
-    const { data: { publicUrl } } = supabase.storage.from('book-photos').getPublicUrl(data.path)
-    urls.push(publicUrl)
+    const filename = `${userId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_")}`
+    const buffer = Buffer.from(await file.arrayBuffer())
+    await writeFile(join(UPLOAD_DIR, filename), buffer)
+    urls.push(`/uploads/books/${filename}`)
   }
   return urls
 }

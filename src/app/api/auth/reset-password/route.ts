@@ -1,10 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma/client"
+import { createVerificationToken } from "@/lib/auth/tokens"
+import { sendPasswordResetEmail } from "@/lib/auth/mailer"
+import { PASSWORD_RESET_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
 
 const resetPasswordSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email("Invalid email address"),
 })
 
 export async function POST(request: NextRequest) {
@@ -12,50 +14,33 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email } = resetPasswordSchema.parse(body)
 
-    const cookieStore = await cookies()
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll()
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
+    const profile = await prisma.userProfile.findUnique({ where: { email } })
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password`,
-    })
-
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
+    // Always return success, whether or not the account exists, so this
+    // endpoint can't be used to enumerate registered emails.
+    if (profile) {
+      const token = await createVerificationToken(
+        profile.id,
+        "password_reset",
+        PASSWORD_RESET_TOKEN_TTL_SECONDS
+      )
+      sendPasswordResetEmail(profile.email, token).catch((err) =>
+        console.error("Failed to send password reset email:", err)
       )
     }
 
     return NextResponse.json({
-      message: 'Password reset link sent to your email',
+      message: "If an account exists for that email, a reset link has been sent.",
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: 'Validation failed', details: error.flatten().fieldErrors },
+        { error: "Validation failed", details: error.flatten().fieldErrors },
         { status: 400 }
       )
     }
 
-    console.error('Reset password error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    console.error("Reset password error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

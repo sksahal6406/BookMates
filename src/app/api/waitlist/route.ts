@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma/client"
+import { sendWaitlistConfirmationEmail } from "@/lib/auth/mailer"
+
+const waitlistSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  name: z.string().trim().min(1).max(100).optional(),
+  city: z.string().trim().min(1).max(100).optional(),
+  source: z.string().trim().max(100).optional(),
+})
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { email, name, city, source } = waitlistSchema.parse(body)
+
+    const existing = await prisma.waitlistEntry.findUnique({ where: { email } })
+    if (existing) {
+      return NextResponse.json({ message: "You're already on the waitlist!", alreadyJoined: true })
+    }
+
+    await prisma.waitlistEntry.create({
+      data: { email, name: name ?? null, city: city ?? null, source: source ?? null },
+    })
+
+    sendWaitlistConfirmationEmail(email, name ?? null).catch((err) =>
+      console.error("Failed to send waitlist confirmation email:", err)
+    )
+
+    return NextResponse.json({ message: "You're on the waitlist!" })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: "Validation failed", details: error.flatten().fieldErrors },
+        { status: 400 }
+      )
+    }
+
+    console.error("Waitlist signup error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function GET() {
+  const count = await prisma.waitlistEntry.count()
+  return NextResponse.json({ count })
+}

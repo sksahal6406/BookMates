@@ -1,13 +1,11 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { useAppStore } from '@/lib/store/app-store'
-import type { UserProfile } from '@/lib/supabase/database.types'
-import type { User } from '@supabase/supabase-js'
+import type { UserProfile } from '@prisma/client'
 
 interface SessionContextValue {
-  user: User | null
+  user: UserProfile | null
   profile: UserProfile | null
   loading: boolean
   refreshProfile: () => Promise<void>
@@ -16,60 +14,71 @@ interface SessionContextValue {
 
 const SessionContext = createContext<SessionContextValue | null>(null)
 
+// Access tokens live for 15 minutes; refresh proactively at the two-thirds
+// mark so an idle tab doesn't lose its session to middleware redirects.
+const SILENT_REFRESH_INTERVAL_MS = 10 * 60 * 1000
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const setUserProfile = useAppStore((s) => s.setUser)
   const clearUserProfile = useAppStore((s) => s.clearUser)
-  const supabase = createClient()
 
-  const fetchProfile = async (u: User) => {
-    const { data } = await supabase
-      .from('user_profiles')
-      .select('*')
-      .eq('id', u.id)
-      .single()
-    if (data) {
-      setProfile(data as UserProfile)
-      setUserProfile(data as UserProfile)
+  const fetchProfile = useCallback(async (): Promise<boolean> => {
+    const res = await fetch('/api/auth/me', { credentials: 'include' })
+    if (res.ok) {
+      const { user } = await res.json()
+      setProfile(user)
+      setUserProfile(user)
+      return true
     }
-  }
+    return false
+  }, [setUserProfile])
+
+  const loadSession = useCallback(async () => {
+    const ok = await fetchProfile()
+    if (!ok) {
+      const refreshRes = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+      if (refreshRes.ok) {
+        await fetchProfile()
+      } else {
+        setProfile(null)
+        clearUserProfile()
+      }
+    }
+  }, [fetchProfile, clearUserProfile])
 
   const refreshProfile = async () => {
-    if (user) await fetchProfile(user)
+    await fetchProfile()
   }
 
   const signOut = async () => {
-    await supabase.auth.signOut()
-    setUser(null)
+    await fetch('/api/auth/signout', { method: 'POST', credentials: 'include' })
     setProfile(null)
     clearUserProfile()
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user)
-      setLoading(false)
-    })
+    let ignore = false
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user)
-      } else {
-        setProfile(null)
-        clearUserProfile()
-      }
-      setLoading(false)
-    })
+    async function run() {
+      await loadSession()
+      if (!ignore) setLoading(false)
+    }
+    run()
 
-    return () => subscription.unsubscribe()
-  }, [])
+    const interval = setInterval(() => {
+      fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' }).catch(() => {})
+    }, SILENT_REFRESH_INTERVAL_MS)
+
+    return () => {
+      ignore = true
+      clearInterval(interval)
+    }
+  }, [loadSession])
 
   return (
-    <SessionContext.Provider value={{ user, profile, loading, refreshProfile, signOut }}>
+    <SessionContext.Provider value={{ user: profile, profile, loading, refreshProfile, signOut }}>
       {children}
     </SessionContext.Provider>
   )

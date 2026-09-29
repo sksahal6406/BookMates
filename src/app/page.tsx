@@ -1,141 +1,212 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
+import { prisma } from '@/lib/prisma/client'
+import { WaitlistForm } from '@/components/waitlist/WaitlistForm'
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: 'ShelfShare — Borrow Books From Readers Near You',
+  description:
+    'ShelfShare is a peer-to-peer book borrowing community. Discover books from readers nearby, borrow with refundable points instead of money, and join the waitlist to be first in when we launch in your city.',
+  openGraph: {
+    title: 'ShelfShare — Borrow Books From Readers Near You',
+    description: 'A peer-to-peer book borrowing community. Join the waitlist to be first in when we launch.',
+    type: 'website',
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'ShelfShare — Borrow Books From Readers Near You',
+    description: 'A peer-to-peer book borrowing community. Join the waitlist to be first in when we launch.',
+  },
+}
+
+const SPINES = [
+  { color: '#bc4a26', rotate: -6, h: 'h-40 sm:h-48' },
+  { color: '#2f4a3c', rotate: 3, h: 'h-52 sm:h-64' },
+  { color: '#e0b256', rotate: -2, h: 'h-36 sm:h-44' },
+  { color: '#17140f', rotate: 5, h: 'h-56 sm:h-72' },
+  { color: '#9c3a1c', rotate: -4, h: 'h-44 sm:h-52' },
+  { color: '#6b8f7a', rotate: 2, h: 'h-40 sm:h-48' },
+]
+
+const PILLARS = [
+  {
+    title: 'Discover nearby',
+    desc: 'Browse books within a few kilometers of you — filter by genre, language, or condition.',
+    icon: (
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+    ),
+  },
+  {
+    title: 'Points, not payments',
+    desc: 'A refundable deposit in points holds your spot — no cards, no wallets.',
+    icon: (
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    ),
+  },
+]
+
+const STEPS = [
+  { title: 'Discover', desc: 'Open the map, see books near you, filter by genre, language, condition.' },
+  { title: 'Request', desc: 'Tap a book, send a borrow request with your preferred pickup time.' },
+  { title: 'Meet & confirm', desc: 'Owner approves, you meet nearby, both confirm the handoff.' },
+  { title: 'Read & return', desc: 'Enjoy the book, return it, get your points back, leave a rating.' },
+]
+
+export default async function WaitlistLandingPage() {
+  const count = await prisma.waitlistEntry.count()
+
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <header className="border-b border-neutral-200 bg-white sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
-            <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary">
-              <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-              </svg>
-              BookShare
+            <div className="font-display text-xl font-semibold text-foreground">ShelfShare</div>
+            <Link
+              href="#waitlist"
+              className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-accent transition-colors"
+            >
+              Join waitlist
             </Link>
-            <nav className="flex items-center gap-4">
-              <Link href="/books" className="text-sm font-medium text-neutral-700 hover:text-primary transition-colors">
-                Browse Books
-              </Link>
-              <Link href="/auth/login" className="text-sm font-medium text-neutral-700 hover:text-primary transition-colors">
-                Sign In
-              </Link>
-              <Link
-                href="/auth/signup"
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent transition-colors"
-              >
-                Get Started
-              </Link>
-            </nav>
           </div>
         </div>
       </header>
 
       <main>
-        <section className="relative overflow-hidden py-20 sm:py-32 lg:py-40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900">
-              Share stories,{' '}
-              <span className="text-primary">not shelves</span>
+        {/* Hero */}
+        <section className="bg-grain relative overflow-hidden px-4 sm:px-6 lg:px-8 pt-16 pb-20 sm:pt-24 sm:pb-28">
+          <div className="max-w-3xl mx-auto text-center">
+            <span
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-medium text-muted-foreground shadow-sm"
+              style={{ transform: 'rotate(-2deg)' }}
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+              </span>
+              Coming soon — help us pick the first city
+            </span>
+
+            <h1 className="font-display mt-6 text-5xl sm:text-6xl lg:text-7xl font-semibold leading-[1.05] text-foreground">
+              Every book deserves
+              <br />
+              <span className="italic text-primary">a second reader</span>
             </h1>
-            <p className="mt-6 text-lg sm:text-xl text-neutral-600 max-w-2xl mx-auto">
-              Ahmedabad's peer-to-peer book borrowing platform. Find books within 3km, borrow with points,
-              build your reading community.
+            <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-xl mx-auto">
+              ShelfShare is a community-powered book borrowing platform. Discover books from readers near you,
+              borrow with refundable points instead of money, and turn your neighborhood into a reading circle
+              you can trust.
             </p>
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
-                href="/auth/signup"
-                className="rounded-lg bg-primary px-8 py-3 text-base font-medium text-primary-foreground hover:bg-accent transition-colors w-full sm:w-auto"
+                href="#waitlist"
+                className="inline-block rounded-full bg-primary px-8 py-3.5 text-base font-medium text-primary-foreground hover:bg-accent transition-colors w-full sm:w-auto"
               >
-                Start Borrowing — Free
+                Join the waitlist
               </Link>
               <Link
-                href="/books"
-                className="rounded-lg border border-neutral-300 bg-white px-8 py-3 text-base font-medium text-neutral-700 hover:bg-neutral-50 transition-colors w-full sm:w-auto"
+                href="#how-it-works"
+                className="inline-block rounded-full px-8 py-3.5 text-base font-medium text-foreground hover:text-primary transition-colors w-full sm:w-auto"
               >
-                Explore Books Nearby
+                See how it works ↓
               </Link>
             </div>
           </div>
-        </section>
 
-        <section className="py-16 sm:py-24 bg-white border-y border-neutral-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="text-center p-6">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-neutral-900">Discover Nearby</h3>
-                <p className="mt-2 text-neutral-600">Find books within 3km radius in Ahmedabad — SG Highway, Satellite, Vastrapur, and more.</p>
-              </div>
-
-              <div className="text-center p-6">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-neutral-900">Points, Not Payments</h3>
-                <p className="mt-2 text-neutral-600">Refundable deposit points hold your spot. No cards, no wallets — just community trust.</p>
-              </div>
-
-              <div className="text-center p-6">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M22 19a6 6 0 01-12 0v1h12v-1z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-neutral-900">Build Reputation</h3>
-                <p className="mt-2 text-neutral-600">Earn points for lending, get verified after 3 successful transactions, become a trusted neighbor.</p>
-              </div>
-            </div>
+          {/* Decorative "bookshelf" collage */}
+          <div className="mt-16 sm:mt-20 max-w-2xl mx-auto flex items-end justify-center gap-3 sm:gap-4">
+            {SPINES.map((s, i) => (
+              <div
+                key={i}
+                className={`${s.h} w-9 sm:w-12 rounded-2xl shadow-lg`}
+                style={{ backgroundColor: s.color, transform: `rotate(${s.rotate}deg)` }}
+              />
+            ))}
           </div>
         </section>
 
-        <section className="py-16 sm:py-24 bg-neutral-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900">How it works</h2>
-            <p className="mt-4 text-lg text-neutral-600 max-w-2xl mx-auto">Simple 4-step process to start sharing stories</p>
-            <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-              {[
-                { step: '01', title: 'Discover', desc: 'Open the map, see books near you, filter by genre, language, condition' },
-                { step: '02', title: 'Request', desc: 'Tap a book, send a borrow request with preferred pickup time' },
-                { step: '03', title: 'Meet & Scan', desc: 'Owner approves, both scan QR codes at meetup to confirm handoff' },
-                { step: '04', title: 'Read & Return', desc: 'Enjoy 14 days, return the book, points refunded, leave a rating' },
-              ].map((item) => (
-                <div key={item.step} className="text-left p-6">
-                  <div className="text-3xl font-bold text-primary/20">{item.step}</div>
-                  <h3 className="mt-2 text-lg font-semibold text-neutral-900">{item.title}</h3>
-                  <p className="mt-1 text-neutral-600">{item.desc}</p>
+        {/* What it's about — bento grid */}
+        <section className="px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+          <div className="max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2 gap-5">
+              <div className="md:col-span-2 lg:col-span-2 lg:row-span-2 rounded-3xl bg-ink text-ink-foreground p-8 sm:p-10 flex flex-col justify-center">
+                <span className="font-display italic text-primary text-lg">Why ShelfShare</span>
+                <h2 className="font-display mt-3 text-3xl sm:text-4xl font-semibold leading-tight">
+                  Built on trust, not transactions.
+                </h2>
+                <p className="mt-4 text-ink-foreground/70 text-base sm:text-lg max-w-md">
+                  Most of us own books we&apos;ve already read, sitting unused on a shelf — and there are readers
+                  nearby who&apos;d love to borrow exactly those books. No buying, no subscriptions, no money
+                  changing hands. Just neighbors, lending to neighbors, earning reputation with every exchange.
+                </p>
+              </div>
+
+              {PILLARS.map((p) => (
+                <div key={p.title} className="rounded-3xl bg-card border border-border p-7 flex flex-col justify-center">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {p.icon}
+                    </svg>
+                  </div>
+                  <h3 className="font-display text-lg font-semibold text-foreground">{p.title}</h3>
+                  <p className="mt-1.5 text-sm text-muted-foreground">{p.desc}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="py-16 sm:py-24 bg-primary text-primary-foreground">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold">Ready to share your library?</h2>
-            <p className="mt-4 text-lg opacity-90">List your first 5 books and earn 500 bonus points. Join 100+ readers in Ahmedabad.</p>
-            <Link
-              href="/auth/signup"
-              className="mt-8 inline-block rounded-lg bg-primary-foreground px-8 py-3 text-base font-medium text-primary hover:bg-neutral-100 transition-colors"
-            >
-              Create Free Account
-            </Link>
+        {/* How it will work — dark timeline */}
+        <section id="how-it-works" className="bg-ink text-ink-foreground px-4 sm:px-6 lg:px-8 py-20 sm:py-28 scroll-mt-16">
+          <div className="max-w-3xl mx-auto">
+            <div className="text-center mb-16">
+              <span className="font-display italic text-primary text-lg">The loop</span>
+              <h2 className="font-display mt-3 text-3xl sm:text-4xl font-semibold">How it will work</h2>
+              <p className="mt-3 text-ink-foreground/60">Four simple steps, from discovery to your next read</p>
+            </div>
+
+            <div className="relative ml-5 sm:ml-6 border-l border-ink-foreground/15">
+              {STEPS.map((step, i) => (
+                <div key={step.title} className="relative pl-10 sm:pl-12 pb-14 last:pb-0">
+                  <div className="font-display absolute -left-5 top-0 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground ring-8 ring-ink">
+                    {String(i + 1).padStart(2, '0')}
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-semibold">{step.title}</h3>
+                  <p className="mt-2 text-ink-foreground/60 max-w-md">{step.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Waitlist CTA */}
+        <section id="waitlist" className="px-4 sm:px-6 lg:px-8 py-20 sm:py-28 scroll-mt-16">
+          <div className="max-w-3xl mx-auto rounded-[2.5rem] bg-primary px-6 py-14 sm:px-16 sm:py-16 text-center">
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-primary-foreground">
+              Be the first to know
+            </h2>
+            <p className="mt-3 text-primary-foreground/85 max-w-md mx-auto">
+              We&apos;re building ShelfShare for readers like you. Tell us your city, and we&apos;ll email you the
+              moment you can create your account.
+            </p>
+
+            <div className="mt-8 max-w-md mx-auto bg-card rounded-2xl p-6 sm:p-7 shadow-xl">
+              <WaitlistForm />
+            </div>
+
+            {count > 0 && (
+              <p className="mt-6 text-sm text-primary-foreground/75">
+                Join {count} {count === 1 ? 'reader' : 'readers'} already on the waitlist
+              </p>
+            )}
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-neutral-200 bg-white py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-neutral-500 text-sm">
-          <p>BookShare — Made for Ahmedabad readers</p>
-          <p className="mt-2">No payments, just points. Community first.</p>
+      <footer className="bg-ink text-ink-foreground/60 px-4 sm:px-6 lg:px-8 py-10">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="font-display text-lg font-semibold text-ink-foreground">ShelfShare</div>
+          <p className="text-sm">Built for readers, by readers — no payments, just points, community first.</p>
         </div>
       </footer>
     </div>

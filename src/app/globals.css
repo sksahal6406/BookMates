@@ -1,27 +1,55 @@
 @import "tailwindcss";
 @import "mapbox-gl/dist/mapbox-gl.css";
 
+/* ==========================================================================
+   ShelfShare design system
+   --------------------------------------------------------------------------
+   Palette: warm cream base + near-black ink + terracotta primary + forest
+   secondary. Reference: a bookish, editorial, boutique-brand feel — not a
+   generic SaaS blue. Use `ink` sections sparingly (hero close, CTA, footer)
+   to create rhythm against the cream sections.
+
+   Type: Lora (serif) is the DISPLAY face — headlines, big numbers, pull
+   quotes. Albert Sans (sans) is the UI face — body copy, labels, buttons,
+   form fields. Never use serif for UI chrome; never use sans for a hero
+   headline. This pairing is the product's typographic signature — keep it
+   consistent across every page, not just this one.
+
+   Spacing/radius: generous, soft, rounded (see --radius scale). Sections
+   use large vertical rhythm (py-24/32) — do not cram content tight.
+   ========================================================================== */
+
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-  --primary: #78350f;
-  --primary-foreground: #fef3e2;
-  --secondary: #e7e5e4;
-  --secondary-foreground: #1c1917;
-  --accent: #a16207;
-  --accent-foreground: #fef3e2;
-  --muted: #e7e5e4;
-  --muted-foreground: #78716c;
+  /* Base surfaces */
+  --background: #faf6ee;
+  --foreground: #201c16;
+  --ink: #17140f;
+  --ink-foreground: #f6efe1;
   --card: #ffffff;
-  --card-foreground: #1c1917;
-  --border: #e7e5e4;
-  --ring: #78350f;
-  --radius: 0.75rem;
+  --card-foreground: #201c16;
+
+  /* Brand */
+  --primary: #bc4a26;
+  --primary-foreground: #fbf3e7;
+  --secondary: #2f4a3c;
+  --secondary-foreground: #f6efe1;
+  --accent: #9c3a1c;
+  --accent-foreground: #fbf3e7;
+
+  /* Neutrals */
+  --muted: #f0e7d6;
+  --muted-foreground: #6b6154;
+  --border: #e6dac4;
+  --ring: #bc4a26;
+
+  --radius: 1rem;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -34,11 +62,13 @@
   --color-card-foreground: var(--card-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-2xl: calc(var(--radius) + 0.5rem);
+  --radius-xl: var(--radius);
+  --radius-lg: calc(var(--radius) - 0.25rem);
+  --radius-md: calc(var(--radius) - 0.5rem);
+  --radius-sm: calc(var(--radius) - 0.75rem);
   --font-sans: var(--font-albert-sans);
---font-serif: var(--font-lora);
+  --font-serif: var(--font-lora);
 }
 
 * {
@@ -49,6 +79,26 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Display headings always use the serif face with tight, confident tracking */
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+/* Subtle warm grain, used behind hero/CTA sections for texture without imagery */
+.bg-grain {
+  position: relative;
+}
+.bg-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .mapboxgl-popup-content {
@@ -64,7 +114,7 @@ body {
 }
 
 .mapboxgl-ctrl-geolocate {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2378350f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23bc4a26' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2'/%3E%3C/svg%3E");
 }
 
 @keyframes pulse-ring {

@@ -17,12 +17,12 @@ const lora = Lora({
 })
 
 export const metadata: Metadata = {
-  title: 'BookShare — Share stories, not shelves',
+  title: 'ShelfShare — Share stories, not shelves',
   description: 'Peer-to-peer book borrowing platform for Ahmedabad. Find books near you, borrow with points, build a reading community.',
   keywords: ['books', 'borrow', 'share', 'Ahmedabad', 'library', 'reading'],
-  authors: [{ name: 'BookShare' }],
+  authors: [{ name: 'ShelfShare' }],
   openGraph: {
-    title: 'BookShare — Share stories, not shelves',
+    title: 'ShelfShare — Share stories, not shelves',
     description: 'Find and borrow books from neighbors in Ahmedabad.',
     type: 'website',
     locale: 'en_IN',

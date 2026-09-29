@@ -1,13 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-import { prisma } from '@/lib/prisma/client'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma/client"
+import { hashPassword } from "@/lib/auth/password"
+import { signAccessToken } from "@/lib/auth/jwt"
+import { issueRefreshToken, createVerificationToken } from "@/lib/auth/tokens"
+import { setAuthCookies } from "@/lib/auth/cookies"
+import { sendVerificationEmail } from "@/lib/auth/mailer"
+import { toPublicUser } from "@/lib/auth/serialize"
+import { EMAIL_VERIFY_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
 
 const signupSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  name: z.string().min(2, "Name must be at least 2 characters").max(100),
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 })
 
 export async function POST(request: NextRequest) {
@@ -15,67 +21,44 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { name, email, password } = signupSchema.parse(body)
 
-    const cookieStore = await cookies()
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll()
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
+    const existing = await prisma.userProfile.findUnique({ where: { email } })
+    if (existing) {
+      return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 })
+    }
 
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: name },
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
-      },
+    const passwordHash = await hashPassword(password)
+    const profile = await prisma.userProfile.create({
+      data: { email, passwordHash, name, pointsBalance: 100 },
     })
 
-    if (authError) {
-      return NextResponse.json(
-        { error: authError.message },
-        { status: 400 }
-      )
-    }
+    const verifyToken = await createVerificationToken(
+      profile.id,
+      "email_verify",
+      EMAIL_VERIFY_TOKEN_TTL_SECONDS
+    )
+    sendVerificationEmail(profile.email, verifyToken).catch((err) =>
+      console.error("Failed to send verification email:", err)
+    )
 
-    if (authData.user) {
-      await prisma.userProfile.create({
-        data: {
-          id: authData.user.id,
-          email: authData.user.email!,
-          name,
-          pointsBalance: 100,
-        },
-      })
-    }
+    const accessToken = await signAccessToken({ sub: profile.id, email: profile.email })
+    const refreshToken = await issueRefreshToken(profile.id)
+
+    const cookieStore = await cookies()
+    setAuthCookies(cookieStore, { accessToken, refreshToken })
 
     return NextResponse.json({
-      message: 'Account created successfully. Please check your email to verify.',
-      user: authData.user,
+      message: "Account created successfully. Please check your email to verify.",
+      user: toPublicUser(profile),
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: 'Validation failed', details: error.flatten().fieldErrors },
+        { error: "Validation failed", details: error.flatten().fieldErrors },
         { status: 400 }
       )
     }
 
-    console.error('Signup error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    console.error("Signup error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

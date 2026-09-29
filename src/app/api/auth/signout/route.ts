@@ -1,42 +1,22 @@
-import { NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import { revokeRefreshToken } from "@/lib/auth/tokens"
+import { clearAuthCookies, REFRESH_TOKEN_COOKIE } from "@/lib/auth/cookies"
 
 export async function POST() {
   try {
     const cookieStore = await cookies()
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll()
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
+    const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value
 
-    const { error } = await supabase.auth.signOut()
-
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      )
+    if (refreshToken) {
+      await revokeRefreshToken(refreshToken)
     }
 
-    return NextResponse.json({ message: 'Signed out successfully' })
+    clearAuthCookies(cookieStore)
+
+    return NextResponse.json({ message: "Signed out successfully" })
   } catch (error) {
-    console.error('Signout error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    console.error("Signout error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

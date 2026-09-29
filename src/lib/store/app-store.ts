@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { UserProfile, Book, Transaction } from '@/lib/supabase/database.types'
+import type { UserProfile, Book, Transaction } from '@prisma/client'
 
 interface AppState {
   user: UserProfile | null
@@ -56,7 +56,7 @@ export const useAppStore = create<AppState>()(
       resetSearchFilters: () => set({ searchFilters: defaultFilters }),
     }),
     {
-      name: 'bookshare-storage',
+      name: 'shelfshare-storage',
       partialize: (state) => ({
         searchFilters: state.searchFilters,
         mapCenter: state.mapCenter,
