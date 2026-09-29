@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum BookCondition {
+  new
+  like_new
+  good
+  fair
+}
+
+enum BookStatus {
+  available
+  borrowed
+  unavailable
+}
+
+enum AvailabilityType {
+  always
+  days
+  appointment
+}
+
+enum TransactionStatus {
+  requested
+  approved
+  borrowed
+  returned
+  cancelled
+  disputed
+}
+
+enum PointsReason {
+  welcome
+  listing_bonus
+  lending_bonus
+  deposit_hold
+  deposit_refund
+  late_penalty
+  damage_penalty
+  referral
+  completion_bonus
+}
+
+model UserProfile {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  avatarUrl      String?   @map("avatar_url")
+  bio            String?
+  phone          String?
+  pointsBalance  Int       @default(100) @map("points_balance")
+  totalLent      Int       @default(0) @map("total_lent")
+  totalBorrowed  Int       @default(0) @map("total_borrowed")
+  ratingAvg      Float?    @map("rating_avg")
+  ratingCount    Int       @default(0) @map("rating_count")
+  isVerified     Boolean   @default(false) @map("is_verified")
+  latitude       Float?
+  longitude      Float?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  books          Book[]
+  transactionsAsBorrower Transaction[] @relation("BorrowerTransactions")
+  transactionsAsOwner    Transaction[] @relation("OwnerTransactions")
+  pointsLedger   PointsLedger[]
+  reviewsGiven   Review[]    @relation("ReviewsGiven")
+  reviewsReceived Review[]   @relation("ReviewsReceived")
+
+  @@map("user_profiles")
+}
+
+model Book {
+  id              String        @id @default(cuid())
+  ownerId         String        @map("owner_id")
+  title           String
+  author          String
+  genre           String[]
+  language        String
+  condition       BookCondition
+  description     String?
+  photos          String[]
+  depositPoints   Int           @map("deposit_points")
+  maxBorrowDays   Int           @default(14) @map("max_borrow_days")
+  availability    Json
+  status          BookStatus    @default(available)
+  latitude        Float
+  longitude       Float
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  owner           UserProfile   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  transactions    Transaction[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([latitude, longitude])
+  @@map("books")
+}
+
+model Transaction {
+  id               String            @id @default(cuid())
+  bookId           String            @map("book_id")
+  borrowerId       String            @map("borrower_id")
+  ownerId          String            @map("owner_id")
+  depositPoints    Int               @map("deposit_points")
+  status           TransactionStatus @default(requested)
+  requestedAt      DateTime          @default(now()) @map("requested_at")
+  approvedAt       DateTime?         @map("approved_at")
+  borrowedAt       DateTime?         @map("borrowed_at")
+  dueDate          DateTime?         @map("due_date")
+  returnedAt       DateTime?         @map("returned_at")
+  borrowerRating   Int?              @map("borrower_rating")
+  ownerRating      Int?              @map("owner_rating")
+  borrowerReview   String?           @map("borrower_review")
+  ownerReview      String?           @map("owner_review")
+  disputeReason    String?           @map("dispute_reason")
+
+  book             Book              @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  borrower         UserProfile       @relation("BorrowerTransactions", fields: [borrowerId], references: [id], onDelete: Cascade)
+  owner            UserProfile       @relation("OwnerTransactions", fields: [ownerId], references: [id], onDelete: Cascade)
+  review           Review?
+
+  @@index([bookId])
+  @@index([borrowerId])
+  @@index([ownerId])
+  @@index([status])
+  @@map("transactions")
+}
+
+model PointsLedger {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  transactionId  String?      @map("transaction_id")
+  amount         Int
+  reason         PointsReason
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  user           UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([transactionId])
+  @@map("points_ledger")
+}
+
+model Review {
+  id             String   @id @default(cuid())
+  transactionId  String   @unique @map("transaction_id")
+  fromUserId     String   @map("from_user_id")
+  toUserId       String   @map("to_user_id")
+  rating         Int
+  comment        String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  fromUser       UserProfile  @relation("ReviewsGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser         UserProfile  @relation("ReviewsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+  transaction    Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@map("reviews")
+}
