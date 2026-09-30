@@ -15,6 +15,37 @@ async function sendEmail(to: string, subject: string, html: string) {
   await transport.sendMail({ from: FROM, to, subject, html })
 }
 
+const SANS_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+const SERIF_STACK = "Georgia,'Times New Roman',serif"
+
+/**
+ * Wraps email body markup in the ShelfShare brand shell (matches the palette
+ * and serif/sans pairing documented in src/app/globals.css). Inline styles
+ * only — email clients don't load external stylesheets.
+ */
+function renderEmailLayout(bodyHtml: string): string {
+  return `
+<div style="background-color:#faf6ee;padding:40px 16px;font-family:${SANS_STACK};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;">
+    <tr>
+      <td align="center" style="padding-bottom:24px;">
+        <span style="font-family:${SERIF_STACK};font-size:22px;font-weight:700;color:#bc4a26;letter-spacing:-0.02em;">ShelfShare</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="background-color:#ffffff;border:1px solid #e6dac4;border-radius:20px;padding:36px 32px;">
+        ${bodyHtml}
+      </td>
+    </tr>
+    <tr>
+      <td align="center" style="padding-top:24px;">
+        <p style="margin:0;font-size:12px;color:#6b6154;">ShelfShare — no payments, just points, community first.</p>
+      </td>
+    </tr>
+  </table>
+</div>`
+}
+
 export async function sendVerificationEmail(email: string, token: string) {
   const url = `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/verify-email?token=${token}`
   await sendEmail(
@@ -38,14 +69,36 @@ export async function sendPasswordResetEmail(email: string, token: string) {
 }
 
 export async function sendWaitlistConfirmationEmail(email: string, name: string | null) {
-  await sendEmail(
-    email,
-    "You're on the ShelfShare waitlist",
-    `<p>Hey${name ? ` ${name}` : ""},</p>
-     <p>Thanks for joining the ShelfShare waitlist! We're building a peer-to-peer book borrowing
-     community, starting in Ahmedabad — share your shelf, borrow nearby, no payments, just points.</p>
-     <p>We'll email you as soon as you can create your account.</p>`
-  )
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">
+          <div style="width:48px;height:48px;border-radius:9999px;background-color:#2f4a3c;line-height:48px;text-align:center;">
+            <span style="color:#f6efe1;font-size:20px;">&#10003;</span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            You&rsquo;re on the list${name ? `, ${name}` : ""}!
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:16px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            Thanks for joining the ShelfShare waitlist — a peer-to-peer book borrowing community.
+            Share your shelf, borrow nearby, no payments, just points.
+          </p>
+          <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            We&rsquo;ll email you the moment you can create your account.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, "You're on the ShelfShare waitlist", renderEmailLayout(body))
 }
 
 export async function sendOtpEmail(email: string, code: string, purpose: "register" | "login") {
