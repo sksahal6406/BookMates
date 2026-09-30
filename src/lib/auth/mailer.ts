@@ -101,6 +101,33 @@ export async function sendWaitlistConfirmationEmail(email: string, name: string 
   await sendEmail(email, "You're on the ShelfShare waitlist", renderEmailLayout(body))
 }
 
+const WAITLIST_NOTIFY_EMAIL = "sanket13052004@gmail.com"
+
+export async function sendWaitlistSignupNotification(
+  email: string,
+  name: string | null,
+  city: string | null
+) {
+  const row = (label: string, value: string) => `
+    <tr>
+      <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;">${label}</td>
+      <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${value}</td>
+    </tr>`
+
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
+      Someone joined the waitlist
+    </h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">A new signup came in for ShelfShare.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${row("Name", name ?? "—")}
+      ${row("Email", email)}
+      ${row("City", city ?? "—")}
+    </table>`
+
+  await sendEmail(WAITLIST_NOTIFY_EMAIL, "New ShelfShare waitlist signup", renderEmailLayout(body))
+}
+
 export async function sendOtpEmail(email: string, code: string, purpose: "register" | "login") {
   const subject =
     purpose === "register" ? "Your ShelfShare verification code" : "Your ShelfShare sign-in code"
