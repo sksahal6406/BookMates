@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma/client"
-import { sendWaitlistConfirmationEmail } from "@/lib/auth/mailer"
+import { sendWaitlistConfirmationEmail, sendWaitlistSignupNotification } from "@/lib/auth/mailer"
 
 const waitlistSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -26,6 +26,9 @@ export async function POST(request: NextRequest) {
 
     sendWaitlistConfirmationEmail(email, name ?? null).catch((err) =>
       console.error("Failed to send waitlist confirmation email:", err)
+    )
+    sendWaitlistSignupNotification(email, name ?? null, city ?? null).catch((err) =>
+      console.error("Failed to send waitlist signup notification:", err)
     )
 
     return NextResponse.json({ message: "You're on the waitlist!" })
