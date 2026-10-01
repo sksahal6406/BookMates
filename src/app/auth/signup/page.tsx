@@ -59,7 +59,7 @@ export default function SignupPage() {
         description: 'Check your email to verify your account',
         variant: 'success',
       })
-      router.push('/dashboard')
+      router.push('/shelf')
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Signup failed'
       setError(message)
@@ -110,7 +110,7 @@ export default function SignupPage() {
       if (!res.ok) throw new Error(data.error || 'Invalid or expired code')
 
       addToast({ title: 'Account created!', description: 'Welcome to ShelfShare', variant: 'success' })
-      router.push('/dashboard')
+      router.push('/shelf')
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Invalid or expired code'
       setError(message)

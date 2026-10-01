@@ -6,9 +6,15 @@ import { writeFile, mkdir } from "fs/promises"
 import { join } from "path"
 import { prisma } from "@/lib/prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
-import type { Book, Transaction, PointsLedger, BookCondition, Prisma } from "@prisma/client"
+import { boundingBox, distanceKm, type LatLng } from "@/lib/geo/distance"
+import { FUZZ_MAX_SHIFT_METERS, fuzzLocation } from "@/lib/geo/fuzz"
+import { DEFAULT_RADIUS } from "@/lib/geo/constants"
+import type { NearbyBook } from "@/lib/discover/types"
+import type { Book, Transaction, PointsLedger, BookCondition, Prisma, UserProfile } from "@prisma/client"
 
 export interface NearbyBooksParams {
+  /** Viewer's own id — their books are excluded from their Discover results. */
+  viewerId: string
   latitude: number
   longitude: number
   radiusMeters?: number
@@ -17,72 +23,140 @@ export interface NearbyBooksParams {
   condition?: BookCondition
   maxDeposit?: number
   minDeposit?: number
+  q?: string
   limit?: number
   offset?: number
 }
 
-export interface BookWithDistance extends Book {
-  distanceKm: number
+/**
+ * Ceiling on rows pulled out of the bounding box before the exact-distance
+ * pass runs in JS. The box is small (10km max), so this only bites in dense
+ * areas — and when it does, nearest-first ordering is what suffers. Switching
+ * to PostGIS `ST_DWithin` (PRD §7.3) is the fix once that becomes real.
+ */
+const MAX_CANDIDATE_ROWS = 500
+
+type BookWithOwner = Book & { owner: UserProfile }
+
+/**
+ * Maps a DB row to the public DTO. Two privacy rules live here:
+ *   1. the pin is snapped to a grid cell, never the true location;
+ *   2. the distance is measured from that *snapped* pin, so the exact
+ *      coordinates can't be trilaterated out of repeated queries.
+ */
+function toNearbyBook(book: BookWithOwner, viewer: LatLng): NearbyBook {
+  const pin = fuzzLocation({ latitude: book.latitude, longitude: book.longitude })
+
+  return {
+    id: book.id,
+    title: book.title,
+    author: book.author,
+    genre: book.genre,
+    language: book.language,
+    condition: book.condition,
+    description: book.description,
+    photos: book.photos,
+    depositPoints: book.depositPoints,
+    maxBorrowDays: book.maxBorrowDays,
+    areaLabel: book.areaLabel,
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    distanceKm: distanceKm(viewer, pin),
+    owner: {
+      id: book.owner.id,
+      name: book.owner.name,
+      avatarUrl: book.owner.avatarUrl,
+      ratingAvg: book.owner.ratingAvg,
+      ratingCount: book.owner.ratingCount,
+      isVerified: book.owner.isVerified,
+    },
+  }
 }
 
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLon = ((lon2 - lon1) * Math.PI) / 180
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
+export async function getNearbyBooks(
+  params: NearbyBooksParams
+): Promise<{ books: NearbyBook[]; hasMore: boolean }> {
+  const {
+    viewerId,
+    latitude,
+    longitude,
+    radiusMeters = DEFAULT_RADIUS,
+    genre,
+    language,
+    condition,
+    maxDeposit,
+    minDeposit,
+    q,
+    limit = 24,
+    offset = 0,
+  } = params
+
+  const viewer: LatLng = { latitude, longitude }
+
+  // Pad the box by the most a pin can shift when snapped, so a book that
+  // snaps *into* range isn't filtered out before the distance pass.
+  const box = boundingBox(viewer, radiusMeters + FUZZ_MAX_SHIFT_METERS)
+
+  const candidates = await prisma.book.findMany({
+    where: {
+      status: "available",
+      ownerId: { not: viewerId },
+      latitude: { gte: box.minLatitude, lte: box.maxLatitude },
+      longitude: { gte: box.minLongitude, lte: box.maxLongitude },
+      ...(minDeposit !== undefined || maxDeposit !== undefined
+        ? {
+            depositPoints: {
+              ...(minDeposit !== undefined ? { gte: minDeposit } : {}),
+              ...(maxDeposit !== undefined ? { lte: maxDeposit } : {}),
+            },
+          }
+        : {}),
+      ...(genre ? { genre: { has: genre } } : {}),
+      ...(language ? { language } : {}),
+      ...(condition ? { condition } : {}),
+      ...(q
+        ? {
+            OR: [
+              { title: { contains: q, mode: "insensitive" as const } },
+              { author: { contains: q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+    },
+    include: { owner: true },
+    take: MAX_CANDIDATE_ROWS,
+  })
+
+  const inRange = candidates
+    .map((book) => toNearbyBook(book, viewer))
+    .filter((book) => book.distanceKm * 1000 <= radiusMeters)
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+
+  return {
+    books: inRange.slice(offset, offset + limit),
+    hasMore: inRange.length > offset + limit,
+  }
+}
+
+/** Book detail for a prospective borrower — same privacy rules as the list. */
+export async function getNearbyBookById(
+  id: string,
+  viewer: LatLng
+): Promise<NearbyBook | null> {
+  const book = await prisma.book.findUnique({ where: { id }, include: { owner: true } })
+  if (!book) return null
+  return toNearbyBook(book, viewer)
+}
+
+/** Raw row including true coordinates — owner-side use only, never a response. */
+export async function getBookById(id: string): Promise<Book | null> {
+  return prisma.book.findUnique({ where: { id } })
 }
 
 async function requireSessionUserId(): Promise<string> {
   const session = await getSessionUser()
   if (!session) throw new Error("Not authenticated")
   return session.id
-}
-
-export async function getNearbyBooks(params: NearbyBooksParams): Promise<BookWithDistance[]> {
-  const {
-    latitude,
-    longitude,
-    radiusMeters = 3000,
-    genre,
-    language,
-    condition,
-    maxDeposit,
-    minDeposit,
-    limit = 20,
-    offset = 0,
-  } = params
-
-  const books = await prisma.book.findMany({
-    where: {
-      status: "available",
-      depositPoints: { gte: minDeposit ?? 0, ...(maxDeposit ? { lte: maxDeposit } : {}) },
-      ...(genre ? { genre: { has: genre } } : {}),
-      ...(language ? { language } : {}),
-      ...(condition ? { condition } : {}),
-    },
-    include: { owner: true },
-    orderBy: { createdAt: "desc" },
-    skip: offset,
-    take: limit,
-  })
-
-  return books
-    .map((book) => ({
-      ...book,
-      distanceKm: calculateDistance(latitude, longitude, book.latitude, book.longitude),
-    }))
-    .filter((b) => b.distanceKm * 1000 <= radiusMeters)
-}
-
-export async function getBookById(id: string): Promise<Book | null> {
-  return prisma.book.findUnique({ where: { id }, include: { owner: true } })
 }
 
 export async function getUserProfile(userId: string) {

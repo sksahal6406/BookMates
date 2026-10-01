@@ -9,7 +9,7 @@ import { Suspense } from 'react'
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirectTo') || '/dashboard'
+  const redirectTo = searchParams.get('redirectTo') || '/shelf'
   const { addToast } = useToast()
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')

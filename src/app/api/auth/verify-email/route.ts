@@ -20,5 +20,5 @@ export async function GET(request: NextRequest) {
     data: { emailVerified: true },
   })
 
-  return NextResponse.redirect(`${appUrl}/dashboard?verified=true`)
+  return NextResponse.redirect(`${appUrl}/shelf?verified=true`)
 }

@@ -8,6 +8,10 @@ import { issueRefreshToken } from "@/lib/auth/tokens"
 import { setAuthCookies } from "@/lib/auth/cookies"
 import { toPublicUser } from "@/lib/auth/serialize"
 
+// PRD §5.4 — every new account starts with this many points. Kept in sync
+// with the password-signup route (src/app/api/auth/signup/route.ts).
+const WELCOME_POINTS = 500
+
 const otpVerifySchema = z
   .object({
     email: z.string().email("Invalid email address"),
@@ -36,8 +40,14 @@ export async function POST(request: NextRequest) {
       if (profile) {
         return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 })
       }
-      profile = await prisma.userProfile.create({
-        data: { email, name, emailVerified: true, pointsBalance: 100 },
+      profile = await prisma.$transaction(async (tx) => {
+        const created = await tx.userProfile.create({
+          data: { email, name, emailVerified: true, pointsBalance: WELCOME_POINTS },
+        })
+        await tx.pointsLedger.create({
+          data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
+        })
+        return created
       })
     } else {
       if (!profile) {

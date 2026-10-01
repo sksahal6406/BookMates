@@ -48,6 +48,16 @@ enum TransactionStatus {
   disputed
 }
 
+// Lifecycle of the pickup/return meetup card that owner and borrower agree on
+// after a borrow request is approved. Either side can propose; the other
+// accepts or counters (a counter overwrites the card and flips it back to
+// `proposed` with the other user as proposer).
+enum MeetupStatus {
+  proposed
+  accepted
+  declined
+}
+
 enum PointsReason {
   welcome
   listing_bonus
@@ -69,7 +79,10 @@ model UserProfile {
   avatarUrl      String?   @map("avatar_url")
   bio            String?
   phone          String?
-  pointsBalance  Int       @default(100) @map("points_balance")
+  // PRD §5.4: new signups get 500 welcome points. Written to PointsLedger
+  // (reason: welcome) at creation time, not just defaulted here, so the
+  // points history shows where the balance came from.
+  pointsBalance  Int       @default(500) @map("points_balance")
   totalLent      Int       @default(0) @map("total_lent")
   totalBorrowed  Int       @default(0) @map("total_borrowed")
   ratingAvg      Float?    @map("rating_avg")
@@ -77,6 +90,10 @@ model UserProfile {
   isVerified     Boolean   @default(false) @map("is_verified")
   latitude       Float?
   longitude      Float?
+  // Human-readable area ("Navrangpura, Ahmedabad") shown instead of exact
+  // coordinates — see src/lib/geo/fuzz.ts for the privacy rules.
+  areaLabel      String?   @map("area_label")
+  locationUpdatedAt DateTime? @map("location_updated_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
@@ -160,8 +177,11 @@ model Book {
   maxBorrowDays   Int           @default(14) @map("max_borrow_days")
   availability    Json
   status          BookStatus    @default(available)
+  // True coordinates — never leave the server. Discover returns a snapped
+  // pin + `areaLabel` instead (src/lib/geo/fuzz.ts).
   latitude        Float
   longitude       Float
+  areaLabel       String?       @map("area_label")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
@@ -191,6 +211,20 @@ model Transaction {
   borrowerReview   String?           @map("borrower_review")
   ownerReview      String?           @map("owner_review")
   disputeReason    String?           @map("dispute_reason")
+
+  // Agreed pickup plan. Only one card is live at a time: a counter-proposal
+  // overwrites these fields rather than appending, so there's no history —
+  // `meetupProposedById` says whose turn it is to respond. Coordinates here
+  // are the *meeting point*, not either party's home, and are only visible
+  // to the two people on the transaction.
+  meetupPlace        String?       @map("meetup_place")
+  meetupLatitude     Float?        @map("meetup_latitude")
+  meetupLongitude    Float?        @map("meetup_longitude")
+  meetupAt           DateTime?     @map("meetup_at")
+  meetupNote         String?       @map("meetup_note")
+  meetupStatus       MeetupStatus? @map("meetup_status")
+  meetupProposedById String?       @map("meetup_proposed_by_id")
+  meetupUpdatedAt    DateTime?     @map("meetup_updated_at")
 
   book             Book              @relation(fields: [bookId], references: [id], onDelete: Cascade)
   borrower         UserProfile       @relation("BorrowerTransactions", fields: [borrowerId], references: [id], onDelete: Cascade)

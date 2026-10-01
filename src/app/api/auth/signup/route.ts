@@ -10,6 +10,9 @@ import { sendVerificationEmail } from "@/lib/auth/mailer"
 import { toPublicUser } from "@/lib/auth/serialize"
 import { EMAIL_VERIFY_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
 
+// PRD §5.4 — every new account starts with this many points.
+const WELCOME_POINTS = 500
+
 const signupSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100),
   email: z.string().email("Invalid email address"),
@@ -27,8 +30,14 @@ export async function POST(request: NextRequest) {
     }
 
     const passwordHash = await hashPassword(password)
-    const profile = await prisma.userProfile.create({
-      data: { email, passwordHash, name, pointsBalance: 100 },
+    const profile = await prisma.$transaction(async (tx) => {
+      const created = await tx.userProfile.create({
+        data: { email, passwordHash, name, pointsBalance: WELCOME_POINTS },
+      })
+      await tx.pointsLedger.create({
+        data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
+      })
+      return created
     })
 
     const verifyToken = await createVerificationToken(
