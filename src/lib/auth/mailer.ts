@@ -12,7 +12,14 @@ const transport = nodemailer.createTransport({
 const FROM = process.env.SMTP_FROM ?? "ShelfShare <no-reply@shelfshare.local>"
 
 async function sendEmail(to: string, subject: string, html: string) {
-  await transport.sendMail({ from: FROM, to, subject, html })
+  console.log(`[mailer] sending "${subject}" to ${to} via ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`)
+  try {
+    const info = await transport.sendMail({ from: FROM, to, subject, html })
+    console.log(`[mailer] sent "${subject}" to ${to} — messageId=${info.messageId} response=${info.response}`)
+  } catch (err) {
+    console.error(`[mailer] FAILED sending "${subject}" to ${to}:`, err)
+    throw err
+  }
 }
 
 const SANS_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Albert_Sans, Lora } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
+import { SpeedInsights } from '@vercel/speed-insights/next'
 import './globals.css'
 import { QueryProvider } from '@/lib/query/provider'
 import { Providers } from './providers'
@@ -42,6 +44,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <QueryProvider>
           <Providers>{children}</Providers>
         </QueryProvider>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   )
