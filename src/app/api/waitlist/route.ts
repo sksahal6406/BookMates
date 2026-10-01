@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma/client"
 import { sendWaitlistConfirmationEmail, sendWaitlistSignupNotification } from "@/lib/auth/mailer"
@@ -23,6 +24,10 @@ export async function POST(request: NextRequest) {
     await prisma.waitlistEntry.create({
       data: { email, name: name ?? null, city: city ?? null, source: source ?? null },
     })
+
+    // The landing page is statically prerendered with the signup count baked
+    // in; purge it (including Vercel's edge cache) so the next visit re-renders.
+    revalidatePath("/")
 
     sendWaitlistConfirmationEmail(email, name ?? null).catch((err) =>
       console.error("Failed to send waitlist confirmation email:", err)
