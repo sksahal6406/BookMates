@@ -12,6 +12,7 @@ export function WaitlistForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [alreadyJoined, setAlreadyJoined] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,6 +40,7 @@ export function WaitlistForm() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Something went wrong')
 
+      setAlreadyJoined(Boolean(data.alreadyJoined))
       setDone(true)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -55,8 +57,14 @@ export function WaitlistForm() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <p className="font-display text-xl text-foreground">You&apos;re on the list!</p>
-        <p className="mt-1 text-sm text-muted-foreground">Check your email — we&apos;ll let you know as soon as you can join.</p>
+        <p className="font-display text-xl text-foreground">
+          {alreadyJoined ? "You're already on the waitlist!" : "You're on the list!"}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {alreadyJoined
+            ? "We've already got your spot saved — no need to sign up twice."
+            : "Check your email — we'll let you know as soon as you can join."}
+        </p>
       </div>
     )
   }
