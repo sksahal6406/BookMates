@@ -63,7 +63,7 @@ export function WaitlistForm() {
         <p className="mt-1 text-sm text-muted-foreground">
           {alreadyJoined
             ? "We've already got your spot saved — no need to sign up twice."
-            : "Check your email — we'll let you know as soon as you can join."}
+            : "Check your email (and your spam folder, just in case) — we'll let you know as soon as you can join."}
         </p>
       </div>
     )
