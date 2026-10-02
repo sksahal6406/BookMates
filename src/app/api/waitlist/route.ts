@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma/client"
@@ -29,12 +29,19 @@ export async function POST(request: NextRequest) {
     // in; purge it (including Vercel's edge cache) so the next visit re-renders.
     revalidatePath("/")
 
-    sendWaitlistConfirmationEmail(email, name ?? null).catch((err) =>
-      console.error("Failed to send waitlist confirmation email:", err)
-    )
-    sendWaitlistSignupNotification(email, name ?? null, city ?? null).catch((err) =>
-      console.error("Failed to send waitlist signup notification:", err)
-    )
+    // `after` keeps this serverless instance alive until these finish, instead
+    // of letting a fire-and-forget promise get frozen mid-send when the
+    // response goes out — which was causing emails to arrive late (flushed on
+    // a later, unrelated request reusing the same warm instance) or not at
+    // all. It still doesn't block the response the way `await` would.
+    after(async () => {
+      await sendWaitlistConfirmationEmail(email, name ?? null).catch((err) =>
+        console.error("Failed to send waitlist confirmation email:", err)
+      )
+      await sendWaitlistSignupNotification(email, name ?? null, city ?? null).catch((err) =>
+        console.error("Failed to send waitlist signup notification:", err)
+      )
+    })
 
     return NextResponse.json({ message: "You're on the waitlist!" })
   } catch (error) {
