@@ -10,7 +10,14 @@ import { boundingBox, distanceKm, type LatLng } from "@/lib/geo/distance"
 import { FUZZ_MAX_SHIFT_METERS, fuzzLocation } from "@/lib/geo/fuzz"
 import { DEFAULT_RADIUS } from "@/lib/geo/constants"
 import type { NearbyBook } from "@/lib/discover/types"
+import { HttpError } from "@/lib/api/http-error"
 import type { Book, Transaction, PointsLedger, BookCondition, Prisma, UserProfile } from "@prisma/client"
+
+export type TransactionWithParties = Transaction & {
+  book: Book
+  borrower: UserProfile
+  owner: UserProfile
+}
 
 export interface NearbyBooksParams {
   /** Viewer's own id — their books are excluded from their Discover results. */
@@ -195,29 +202,183 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
   const userId = await requireSessionUserId()
 
   const book = await prisma.book.findUnique({ where: { id: bookId } })
-  if (!book) throw new Error("Book not found")
+  if (!book) throw new HttpError("Book not found", 404)
+  if (book.ownerId === userId) throw new HttpError("You can't borrow your own book", 400)
+  if (book.status !== "available") throw new HttpError("This book isn't available to borrow", 400)
 
   const profile = await prisma.userProfile.findUnique({ where: { id: userId } })
   if (!profile || profile.pointsBalance < book.depositPoints) {
-    throw new Error("Insufficient points for deposit")
+    throw new HttpError("Insufficient points for deposit", 400)
   }
 
-  return prisma.transaction.create({
+  return prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.create({
+      data: {
+        bookId,
+        borrowerId: userId,
+        ownerId: book.ownerId,
+        depositPoints: book.depositPoints,
+        status: "requested",
+        dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
+      },
+    })
+
+    await tx.userProfile.update({
+      where: { id: userId },
+      data: { pointsBalance: { decrement: book.depositPoints } },
+    })
+
+    await tx.pointsLedger.create({
+      data: {
+        userId,
+        transactionId: transaction.id,
+        amount: -book.depositPoints,
+        reason: "deposit_hold",
+      },
+    })
+
+    return transaction
+  })
+}
+
+/** Shared by decline/cancel: both end a pending request the same way — refund the held deposit. */
+async function cancelWithRefund(transactionId: string): Promise<Transaction> {
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.transaction.update({
+      where: { id: transactionId },
+      data: { status: "cancelled" },
+    })
+
+    await tx.userProfile.update({
+      where: { id: updated.borrowerId },
+      data: { pointsBalance: { increment: updated.depositPoints } },
+    })
+
+    await tx.pointsLedger.create({
+      data: {
+        userId: updated.borrowerId,
+        transactionId: updated.id,
+        amount: updated.depositPoints,
+        reason: "deposit_refund",
+      },
+    })
+
+    return updated
+  })
+}
+
+export async function approveBorrow(transactionId: string, callerId: string): Promise<Transaction> {
+  const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!existing) throw new HttpError("Transaction not found", 404)
+  if (existing.ownerId !== callerId) throw new HttpError("Forbidden", 403)
+  if (existing.status !== "requested") {
+    throw new HttpError("This request can no longer be approved", 400)
+  }
+
+  const [transaction] = await prisma.$transaction([
+    prisma.transaction.update({
+      where: { id: transactionId },
+      data: { status: "approved", approvedAt: new Date() },
+    }),
+    // Reserve the book so it drops out of Discover and can't be double-requested
+    // while this borrow is pending a meetup.
+    prisma.book.update({ where: { id: existing.bookId }, data: { status: "unavailable" } }),
+  ])
+
+  return transaction
+}
+
+export async function declineBorrow(transactionId: string, callerId: string): Promise<Transaction> {
+  const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!existing) throw new HttpError("Transaction not found", 404)
+  if (existing.ownerId !== callerId) throw new HttpError("Forbidden", 403)
+  if (existing.status !== "requested") {
+    throw new HttpError("This request can no longer be declined", 400)
+  }
+
+  return cancelWithRefund(transactionId)
+}
+
+export async function cancelBorrowRequest(transactionId: string, callerId: string): Promise<Transaction> {
+  const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!existing) throw new HttpError("Transaction not found", 404)
+  if (existing.borrowerId !== callerId) throw new HttpError("Forbidden", 403)
+  if (existing.status !== "requested") {
+    throw new HttpError("This request can no longer be cancelled", 400)
+  }
+
+  return cancelWithRefund(transactionId)
+}
+
+export interface ProposeMeetupInput {
+  place: string
+  latitude: number
+  longitude: number
+  at?: Date
+  note?: string
+}
+
+/**
+ * Opens a fresh meetup proposal, or counters the other party's pending one.
+ * Coordinates are stored exactly as given — never fuzzed — since this is the
+ * one place an exact location is meant to be shared, by mutual agreement
+ * between the two parties on the transaction (see src/lib/geo/fuzz.ts).
+ */
+export async function proposeMeetup(
+  transactionId: string,
+  callerId: string,
+  input: ProposeMeetupInput
+): Promise<Transaction> {
+  const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!existing) throw new HttpError("Transaction not found", 404)
+  if (existing.ownerId !== callerId && existing.borrowerId !== callerId) {
+    throw new HttpError("Forbidden", 403)
+  }
+  if (existing.status !== "approved") {
+    throw new HttpError("Meetups can only be arranged after a request is approved", 400)
+  }
+  if (existing.meetupStatus === "proposed" && existing.meetupProposedById === callerId) {
+    throw new HttpError("Waiting for the other side to respond to your proposal", 400)
+  }
+
+  return prisma.transaction.update({
+    where: { id: transactionId },
     data: {
-      bookId,
-      borrowerId: userId,
-      ownerId: book.ownerId,
-      depositPoints: book.depositPoints,
-      status: "requested",
-      dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+      meetupPlace: input.place,
+      meetupLatitude: input.latitude,
+      meetupLongitude: input.longitude,
+      meetupAt: input.at ?? null,
+      meetupNote: input.note ?? null,
+      meetupStatus: "proposed",
+      meetupProposedById: callerId,
+      meetupUpdatedAt: new Date(),
     },
   })
 }
 
-export async function approveBorrow(transactionId: string): Promise<Transaction> {
+export async function respondToMeetup(
+  transactionId: string,
+  callerId: string,
+  action: "accept" | "decline"
+): Promise<Transaction> {
+  const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
+  if (!existing) throw new HttpError("Transaction not found", 404)
+  if (existing.ownerId !== callerId && existing.borrowerId !== callerId) {
+    throw new HttpError("Forbidden", 403)
+  }
+  if (existing.meetupStatus !== "proposed") {
+    throw new HttpError("There's no pending meetup proposal", 400)
+  }
+  if (existing.meetupProposedById === callerId) {
+    throw new HttpError("Wait for the other side to respond to your proposal", 400)
+  }
+
   return prisma.transaction.update({
     where: { id: transactionId },
-    data: { status: "approved", approvedAt: new Date() },
+    data: {
+      meetupStatus: action === "accept" ? "accepted" : "declined",
+      meetupUpdatedAt: new Date(),
+    },
   })
 }
 
@@ -235,11 +396,21 @@ export async function initiateReturn(transactionId: string): Promise<Transaction
   })
 }
 
-export async function getUserTransactions(userId: string, asBorrower = true): Promise<Transaction[]> {
+export async function getUserTransactions(
+  userId: string,
+  asBorrower = true
+): Promise<TransactionWithParties[]> {
   return prisma.transaction.findMany({
     where: asBorrower ? { borrowerId: userId } : { ownerId: userId },
     include: { book: true, borrower: true, owner: true },
     orderBy: { requestedAt: "desc" },
+  })
+}
+
+export async function getTransactionById(id: string): Promise<TransactionWithParties | null> {
+  return prisma.transaction.findUnique({
+    where: { id },
+    include: { book: true, borrower: true, owner: true },
   })
 }
 

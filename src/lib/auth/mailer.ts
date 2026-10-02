@@ -11,7 +11,7 @@ const transport = nodemailer.createTransport({
 
 const FROM = process.env.SMTP_FROM ?? "ShelfShare <no-reply@shelfshare.local>"
 
-async function sendEmail(to: string, subject: string, html: string) {
+export async function sendEmail(to: string, subject: string, html: string) {
   console.log(`[mailer] sending "${subject}" to ${to} via ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`)
   try {
     const info = await transport.sendMail({ from: FROM, to, subject, html })
@@ -30,7 +30,7 @@ const SERIF_STACK = "Georgia,'Times New Roman',serif"
  * and serif/sans pairing documented in src/app/globals.css). Inline styles
  * only — email clients don't load external stylesheets.
  */
-function renderEmailLayout(bodyHtml: string): string {
+export function renderEmailLayout(bodyHtml: string): string {
   return `
 <div style="background-color:#faf6ee;padding:40px 16px;font-family:${SANS_STACK};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;">

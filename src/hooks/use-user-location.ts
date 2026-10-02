@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import { useSession } from '@/components/auth/SessionProvider'
 import type { LatLng } from '@/lib/geo/distance'
+import { reverseGeocode } from '@/lib/geo/reverse-geocode'
 
 export type LocationSource = 'profile' | 'device' | 'manual'
 export type LocationStatus = 'unknown' | 'locating' | 'ready' | 'error'
@@ -95,7 +96,7 @@ export function useUserLocation() {
         }
         setOverride({ location: next, source: 'device' })
         setPhase('idle')
-        void persist(next)
+        void reverseGeocode(next).then((areaLabel) => persist(next, areaLabel ?? undefined))
       },
       (geoError) => {
         setPhase('error')
@@ -110,7 +111,11 @@ export function useUserLocation() {
       setOverride({ location: next, source: 'manual' })
       setPhase('idle')
       setError(null)
-      void persist(next, areaLabel)
+      // A manually dropped pin has no label of its own — look one up unless
+      // the caller already has one (e.g. picked from a search result).
+      void (areaLabel
+        ? persist(next, areaLabel)
+        : reverseGeocode(next).then((resolved) => persist(next, resolved ?? undefined)))
     },
     [persist]
   )

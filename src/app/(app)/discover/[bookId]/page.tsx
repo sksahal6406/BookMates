@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarClock,
+  Check,
   Coins,
   Info,
   MapPin,
@@ -18,6 +19,7 @@ import { useSession } from '@/components/auth/SessionProvider'
 import { useUserLocation } from '@/hooks/use-user-location'
 import { formatDistance } from '@/lib/geo/distance'
 import { CONDITION_LABELS, type NearbyBook } from '@/lib/discover/types'
+import { useRequestBorrow } from '@/lib/transactions/use-transactions'
 
 /** PRD §5.4: you need at least this many points before you can borrow. */
 const MIN_POINTS_TO_BORROW = 100
@@ -27,6 +29,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
   const { profile } = useSession()
   const { location } = useUserLocation()
   const [activePhoto, setActivePhoto] = useState(0)
+  const requestBorrow = useRequestBorrow()
 
   const query = useQuery({
     queryKey: ['book', bookId, location?.latitude, location?.longitude],
@@ -208,20 +211,35 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
             </div>
 
             <div className="mt-6">
-              <button
-                type="button"
-                disabled
-                title="Borrow requests are not wired up yet"
-                className="w-full rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground disabled:opacity-50 sm:w-auto"
-              >
-                Request to borrow
-              </button>
-              {borrowBlockedReason ? (
-                <p className="mt-2 text-sm text-primary">{borrowBlockedReason}</p>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Requesting is coming in the next step — the borrow flow isn&apos;t built yet.
+              {requestBorrow.isSuccess ? (
+                <p className="inline-flex items-center gap-1.5 rounded-lg bg-secondary/10 px-4 py-3 text-sm font-medium text-secondary">
+                  <Check className="h-4 w-4" aria-hidden />
+                  Request sent —{' '}
+                  <Link href="/borrowing" className="underline hover:no-underline">
+                    view in My Borrowings
+                  </Link>
                 </p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={!!borrowBlockedReason || requestBorrow.isPending}
+                    onClick={() => requestBorrow.mutate({ bookId: book.id })}
+                    className="w-full rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-accent disabled:opacity-50 sm:w-auto"
+                  >
+                    {requestBorrow.isPending ? 'Sending request…' : 'Request to borrow'}
+                  </button>
+                  {borrowBlockedReason && (
+                    <p className="mt-2 text-sm text-primary">{borrowBlockedReason}</p>
+                  )}
+                  {requestBorrow.isError && (
+                    <p className="mt-2 text-sm text-accent">
+                      {requestBorrow.error instanceof Error
+                        ? requestBorrow.error.message
+                        : 'Could not send your request'}
+                    </p>
+                  )}
+                </>
               )}
             </div>
 
