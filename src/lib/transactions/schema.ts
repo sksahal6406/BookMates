@@ -19,3 +19,26 @@ export const meetupProposalSchema = z.object({
 export const meetupResponseSchema = z.object({
   action: z.enum(["accept", "decline"]),
 })
+
+/** Mirrors the Prisma `HandoffKind` enum. */
+export const handoffKindSchema = z.enum(["pickup", "return"])
+
+export const handoffGenerateSchema = z.object({
+  kind: handoffKindSchema,
+})
+
+export const handoffRedeemSchema = z.object({
+  kind: handoffKindSchema,
+  // Generated codes are 8 chars; the extra room absorbs the display dash and
+  // any spacing a borrower types in. Normalization happens server-side.
+  code: z.string().trim().min(1).max(32),
+})
+
+export const reviewSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional(),
+})
+
+export const ownerReplySchema = z.object({
+  reply: z.string().trim().min(1, "Write a reply first").max(1000),
+})

@@ -58,6 +58,16 @@ enum MeetupStatus {
   declined
 }
 
+// Which leg of the loan a handoff code registers. The code is always minted by
+// the *owner* and entered by the *borrower*, in both directions — the book is
+// the owner's, so the owner is the one who hands over proof that it changed
+// hands (in person, or tucked in with the parcel when a friend/courier carries
+// it). See HandoffCode.
+enum HandoffKind {
+  pickup
+  return
+}
+
 enum PointsReason {
   welcome
   listing_bonus
@@ -65,6 +75,9 @@ enum PointsReason {
   deposit_hold
   deposit_refund
   late_penalty
+  // The borrower's `late_penalty` paid over to the owner, rather than burned —
+  // a transfer, so it mints nothing and is never capped.
+  late_compensation
   damage_penalty
   referral
   completion_bonus
@@ -78,7 +91,6 @@ model UserProfile {
   name           String?
   avatarUrl      String?   @map("avatar_url")
   bio            String?
-  phone          String?
   // PRD §5.4: new signups get 500 welcome points. Written to PointsLedger
   // (reason: welcome) at creation time, not just defaulted here, so the
   // points history shows where the balance came from.
@@ -101,8 +113,8 @@ model UserProfile {
   transactionsAsBorrower Transaction[] @relation("BorrowerTransactions")
   transactionsAsOwner    Transaction[] @relation("OwnerTransactions")
   pointsLedger   PointsLedger[]
-  reviewsGiven   Review[]    @relation("ReviewsGiven")
-  reviewsReceived Review[]   @relation("ReviewsReceived")
+  reviewsWritten Review[]    @relation("ReviewsWritten")
+  reviewReports  ReviewReport[] @relation("ReviewReports")
   refreshTokens        RefreshToken[]
   verificationTokens   VerificationToken[]
 
@@ -177,6 +189,9 @@ model Book {
   maxBorrowDays   Int           @default(14) @map("max_borrow_days")
   availability    Json
   status          BookStatus    @default(available)
+  // Recalculated from `reviews` whenever one is written — see src/lib/api/reviews.ts.
+  ratingAvg       Float?        @map("rating_avg")
+  ratingCount     Int           @default(0) @map("rating_count")
   // True coordinates — never leave the server. Discover returns a snapped
   // pin + `areaLabel` instead (src/lib/geo/fuzz.ts).
   latitude        Float
@@ -187,6 +202,7 @@ model Book {
 
   owner           UserProfile   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   transactions    Transaction[]
+  reviews         Review[]
 
   @@index([ownerId])
   @@index([status])
@@ -230,12 +246,40 @@ model Transaction {
   borrower         UserProfile       @relation("BorrowerTransactions", fields: [borrowerId], references: [id], onDelete: Cascade)
   owner            UserProfile       @relation("OwnerTransactions", fields: [ownerId], references: [id], onDelete: Cascade)
   review           Review?
+  handoffCodes     HandoffCode[]
+  pointsLedger     PointsLedger[]
 
   @@index([bookId])
   @@index([borrowerId])
   @@index([ownerId])
   @@index([status])
   @@map("transactions")
+}
+
+// A one-shot secret that moves a loan to its next state. The owner generates
+// one on demand, reads it out to the borrower (or sends it along with the
+// book), and the borrower types it in: entering a `pickup` code starts the
+// loan, a `return` code closes it and settles the deposit.
+//
+// Only the hash is stored, so a generated code is displayed exactly once and
+// is unrecoverable afterwards — the owner regenerates, which invalidates the
+// previous code. Guessing is bounded by the 8-char/~40-bit code space *and*
+// `attempts`, which locks the code after HANDOFF_CODE_MAX_ATTEMPTS wrong
+// tries; only the owner can mint a replacement.
+model HandoffCode {
+  id            String      @id @default(cuid())
+  transactionId String      @map("transaction_id")
+  kind          HandoffKind
+  codeHash      String      @map("code_hash")
+  attempts      Int         @default(0)
+  expiresAt     DateTime    @map("expires_at")
+  usedAt        DateTime?   @map("used_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId, kind])
+  @@map("handoff_codes")
 }
 
 model PointsLedger {
@@ -247,26 +291,61 @@ model PointsLedger {
   createdAt      DateTime     @default(now()) @map("created_at")
 
   user           UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // SetNull, not Cascade: deleting a book cascades to its transactions, but
+  // the points a user earned or paid are their own history and must survive —
+  // the row just loses its "which book" link.
+  transaction    Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
 
+  // One row per user per reason per transaction: makes the return settlement
+  // idempotent, so a retried redeem can never pay a bonus or refund twice.
+  // Scoped by user because a single return writes to both sides — the
+  // borrower's deposit_refund and the owner's lending_bonus. Rows with a null
+  // transactionId (e.g. `welcome`) are unconstrained — Postgres treats NULLs
+  // as distinct in a unique index.
+  @@unique([transactionId, userId, reason])
   @@index([userId])
   @@index([transactionId])
   @@map("points_ledger")
 }
 
+// A borrower's review of a book, written once per loan after it's returned.
+// Live as soon as it's submitted — book reviews have no retaliation loop like
+// person reviews would. Owners can reply once, and reports hide a review from
+// public view past REVIEW_HIDE_REPORT_THRESHOLD (see src/lib/api/reviews.ts).
 model Review {
-  id             String   @id @default(cuid())
-  transactionId  String   @unique @map("transaction_id")
-  fromUserId     String   @map("from_user_id")
-  toUserId       String   @map("to_user_id")
+  id             String    @id @default(cuid())
+  transactionId  String    @unique @map("transaction_id")
+  bookId         String    @map("book_id")
+  reviewerId     String    @map("reviewer_id")
   rating         Int
   comment        String?
-  createdAt      DateTime @default(now()) @map("created_at")
+  ownerReply     String?   @map("owner_reply")
+  ownerReplyAt   DateTime? @map("owner_reply_at")
+  reportCount    Int       @default(0) @map("report_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
 
-  fromUser       UserProfile  @relation("ReviewsGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
-  toUser         UserProfile  @relation("ReviewsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
   transaction    Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  book           Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  reviewer       UserProfile  @relation("ReviewsWritten", fields: [reviewerId], references: [id], onDelete: Cascade)
 
-  @@index([fromUserId])
-  @@index([toUserId])
+  reports        ReviewReport[]
+
+  @@index([bookId])
+  @@index([reviewerId])
   @@map("reviews")
+}
+
+// One row per person per review, so a single reader can't hide a review by
+// reporting it repeatedly. `Review.reportCount` is kept in step with these rows.
+model ReviewReport {
+  id          String   @id @default(cuid())
+  reviewId    String   @map("review_id")
+  reporterId  String   @map("reporter_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  review      Review      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter    UserProfile @relation("ReviewReports", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, reporterId])
+  @@map("review_reports")
 }

@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import type { Book, BookCondition } from '@prisma/client'
 import { CONDITION_LABELS } from '@/lib/discover/types'
 import { GENRE_OPTIONS, LANGUAGE_OPTIONS } from '@/lib/discover/options'
+import { MAX_DEPOSIT_POINTS, MIN_DEPOSIT_POINTS } from '@/lib/points/rules'
 import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
 import type { LatLng } from '@/lib/geo/distance'
 
@@ -51,7 +52,7 @@ export function BookForm({
   const [language, setLanguage] = useState(initial?.language ?? LANGUAGE_OPTIONS[0])
   const [condition, setCondition] = useState<BookCondition>(initial?.condition ?? 'good')
   const [description, setDescription] = useState(initial?.description ?? '')
-  const [depositPoints, setDepositPoints] = useState(String(initial?.depositPoints ?? 50))
+  const [depositPoints, setDepositPoints] = useState(String(initial?.depositPoints ?? MIN_DEPOSIT_POINTS))
   const [maxBorrowDays, setMaxBorrowDays] = useState(String(initial?.maxBorrowDays ?? 14))
   const [availability, setAvailability] = useState<Availability>(
     isAvailability(initial?.availability) ? initial.availability : { type: 'always' }
@@ -204,10 +205,13 @@ export function BookForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted-foreground">Deposit (points)</span>
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+            Deposit ({MIN_DEPOSIT_POINTS}–{MAX_DEPOSIT_POINTS} points)
+          </span>
           <input
             type="number"
-            min={0}
+            min={MIN_DEPOSIT_POINTS}
+            max={MAX_DEPOSIT_POINTS}
             inputMode="numeric"
             className={inputClass}
             value={depositPoints}

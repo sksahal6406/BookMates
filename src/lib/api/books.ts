@@ -11,12 +11,14 @@ import { FUZZ_MAX_SHIFT_METERS, fuzzLocation } from "@/lib/geo/fuzz"
 import { DEFAULT_RADIUS } from "@/lib/geo/constants"
 import type { NearbyBook } from "@/lib/discover/types"
 import { HttpError } from "@/lib/api/http-error"
-import type { Book, Transaction, PointsLedger, BookCondition, Prisma, UserProfile } from "@prisma/client"
+import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
+import type { Book, Transaction, BookCondition, Prisma, Review, UserProfile } from "@prisma/client"
 
 export type TransactionWithParties = Transaction & {
   book: Book
   borrower: UserProfile
   owner: UserProfile
+  review: Review | null
 }
 
 export interface NearbyBooksParams {
@@ -69,6 +71,8 @@ function toNearbyBook(book: BookWithOwner, viewer: LatLng): NearbyBook {
     latitude: pin.latitude,
     longitude: pin.longitude,
     distanceKm: distanceKm(viewer, pin),
+    ratingAvg: book.ratingAvg,
+    ratingCount: book.ratingCount,
     owner: {
       id: book.owner.id,
       name: book.owner.name,
@@ -207,7 +211,13 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
   if (book.status !== "available") throw new HttpError("This book isn't available to borrow", 400)
 
   const profile = await prisma.userProfile.findUnique({ where: { id: userId } })
-  if (!profile || profile.pointsBalance < book.depositPoints) {
+  if (!profile) throw new HttpError("Profile not found", 404)
+  // Both checks live on the server: the discover page's copy of these rules is
+  // only a hint, and the API must hold even when called directly.
+  if (profile.pointsBalance < MIN_POINTS_TO_BORROW) {
+    throw new HttpError(`You need at least ${MIN_POINTS_TO_BORROW} points to borrow`, 400)
+  }
+  if (profile.pointsBalance < book.depositPoints) {
     throw new HttpError("Insufficient points for deposit", 400)
   }
 
@@ -382,19 +392,11 @@ export async function respondToMeetup(
   })
 }
 
-export async function confirmHandoff(transactionId: string): Promise<Transaction> {
-  return prisma.transaction.update({
-    where: { id: transactionId },
-    data: { status: "borrowed", borrowedAt: new Date() },
-  })
-}
-
-export async function initiateReturn(transactionId: string): Promise<Transaction> {
-  return prisma.transaction.update({
-    where: { id: transactionId },
-    data: { status: "returned", returnedAt: new Date() },
-  })
-}
+// The `approved → borrowed → returned` transitions live in
+// src/lib/api/handoff.ts — they're driven by the owner-generated handoff code,
+// which also carries the caller checks and the deposit settlement. (The
+// earlier unguarded confirmHandoff/initiateReturn helpers were never wired up
+// and are superseded by it.)
 
 export async function getUserTransactions(
   userId: string,
@@ -402,7 +404,7 @@ export async function getUserTransactions(
 ): Promise<TransactionWithParties[]> {
   return prisma.transaction.findMany({
     where: asBorrower ? { borrowerId: userId } : { ownerId: userId },
-    include: { book: true, borrower: true, owner: true },
+    include: { book: true, borrower: true, owner: true, review: true },
     orderBy: { requestedAt: "desc" },
   })
 }
@@ -410,36 +412,7 @@ export async function getUserTransactions(
 export async function getTransactionById(id: string): Promise<TransactionWithParties | null> {
   return prisma.transaction.findUnique({
     where: { id },
-    include: { book: true, borrower: true, owner: true },
-  })
-}
-
-export async function getPointsLedger(userId: string): Promise<PointsLedger[]> {
-  return prisma.pointsLedger.findMany({ where: { userId }, orderBy: { createdAt: "desc" } })
-}
-
-export async function submitReview(
-  transactionId: string,
-  rating: number,
-  comment: string | null
-): Promise<void> {
-  const userId = await requireSessionUserId()
-
-  const txn = await prisma.transaction.findUnique({ where: { id: transactionId } })
-  if (!txn) throw new Error("Transaction not found")
-
-  const isBorrower = txn.borrowerId === userId
-  const toUserId = isBorrower ? txn.ownerId : txn.borrowerId
-
-  await prisma.review.create({
-    data: { transactionId, fromUserId: userId, toUserId, rating, comment },
-  })
-
-  await prisma.transaction.update({
-    where: { id: transactionId },
-    data: isBorrower
-      ? { borrowerRating: rating, borrowerReview: comment }
-      : { ownerRating: rating, ownerReview: comment },
+    include: { book: true, borrower: true, owner: true, review: true },
   })
 }
 

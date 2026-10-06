@@ -20,9 +20,8 @@ import { useUserLocation } from '@/hooks/use-user-location'
 import { formatDistance } from '@/lib/geo/distance'
 import { CONDITION_LABELS, type NearbyBook } from '@/lib/discover/types'
 import { useRequestBorrow } from '@/lib/transactions/use-transactions'
-
-/** PRD §5.4: you need at least this many points before you can borrow. */
-const MIN_POINTS_TO_BORROW = 100
+import { BookReviews } from '@/components/reviews/BookReviews'
+import { MIN_POINTS_TO_BORROW } from '@/lib/points/rules'
 
 export default function BookDetailPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId } = use(params)
@@ -249,6 +248,12 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
               together once a request is approved — nobody&apos;s home address is shared.
             </p>
           </div>
+        </div>
+      )}
+
+      {book && (
+        <div className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
+          <BookReviews bookId={book.id} ratingAvg={book.ratingAvg} ratingCount={book.ratingCount} />
         </div>
       )}
     </div>

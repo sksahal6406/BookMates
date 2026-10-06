@@ -33,6 +33,9 @@ export interface NearbyBook {
   latitude: number
   longitude: number
   distanceKm: number
+  /** Average of the book's visible reviews; null until the first one lands. */
+  ratingAvg: number | null
+  ratingCount: number
   owner: NearbyBookOwner
 }
 

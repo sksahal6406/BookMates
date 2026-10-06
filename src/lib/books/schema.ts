@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { MAX_DEPOSIT_POINTS, MIN_DEPOSIT_POINTS } from "@/lib/points/rules"
 
 export const BOOK_CONDITIONS = ["new", "like_new", "good", "fair"] as const
 
@@ -20,7 +21,11 @@ export const bookFieldsSchema = z.object({
   language: z.string().trim().min(1).max(60),
   condition: z.enum(BOOK_CONDITIONS),
   description: z.string().trim().max(2000).optional(),
-  depositPoints: z.coerce.number().int().min(0).max(10000),
+  depositPoints: z.coerce
+    .number()
+    .int()
+    .min(MIN_DEPOSIT_POINTS, `Deposit must be at least ${MIN_DEPOSIT_POINTS} points`)
+    .max(MAX_DEPOSIT_POINTS, `Deposit can be at most ${MAX_DEPOSIT_POINTS} points`),
   maxBorrowDays: z.coerce.number().int().min(1).max(90).default(14),
   availability: availabilitySchema,
   latitude: z.coerce.number().min(-90).max(90),

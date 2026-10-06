@@ -46,10 +46,10 @@ export function BookCard({ book }: { book: NearbyBook }) {
             {formatDistance(book.distanceKm)}
             {book.areaLabel ? ` · ${book.areaLabel}` : ''}
           </span>
-          {book.owner.ratingAvg !== null && (
-            <span className="inline-flex items-center gap-1">
+          {book.ratingAvg !== null && (
+            <span className="inline-flex items-center gap-1" title={`${book.ratingCount} reviews`}>
               <Star className="h-3.5 w-3.5 fill-current" aria-hidden />
-              {book.owner.ratingAvg.toFixed(1)}
+              {book.ratingAvg.toFixed(1)}
             </span>
           )}
           {book.owner.isVerified && (

@@ -1,7 +1,8 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { PublicTransaction } from './types'
+import type { HandoffKind } from '@prisma/client'
+import type { HandoffCodeMeta, PublicTransaction, ReturnSettlement } from './types'
 
 export type TransactionRole = 'borrower' | 'owner'
 
@@ -101,4 +102,131 @@ export function useRespondToMeetup() {
     ({ transactionId }) => `/api/transactions/${transactionId}/meetup/respond`,
     { body: ({ action }) => ({ action }) }
   )
+}
+
+export function handoffCodesKey(transactionId: string) {
+  return ['handoff-codes', transactionId] as const
+}
+
+/** Expiry/attempts state of the live codes. Never returns the code itself. */
+export function useHandoffCodes(transactionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: handoffCodesKey(transactionId),
+    enabled,
+    queryFn: async (): Promise<{ codes: HandoffCodeMeta[] }> => {
+      const res = await fetch(`/api/transactions/${transactionId}/handoff`, {
+        credentials: 'include',
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not load handoff status'))
+      return res.json()
+    },
+  })
+}
+
+/**
+ * Owner-side. The response carries the plain code, which the server will never
+ * send again — the caller has to keep it on screen until it's handed over.
+ */
+export function useGenerateHandoffCode() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      transactionId: string
+      kind: HandoffKind
+    }): Promise<{ kind: HandoffKind; code: string; expiresAt: string }> => {
+      const res = await fetch(`/api/transactions/${input.transactionId}/handoff`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: input.kind }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not generate a code'))
+      return res.json()
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: handoffCodesKey(input.transactionId) })
+    },
+  })
+}
+
+/** Borrower-side. A `return` redeem also reports what the deposit settled to. */
+export function useRedeemHandoffCode() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      transactionId: string
+      kind: HandoffKind
+      code: string
+    }): Promise<{ transaction: PublicTransaction | null; settlement: ReturnSettlement | null }> => {
+      const res = await fetch(`/api/transactions/${input.transactionId}/handoff/redeem`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: input.kind, code: input.code }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not confirm that code'))
+      return res.json()
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ['my-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: handoffCodesKey(input.transactionId) })
+    },
+  })
+}
+
+/** Borrower-side: rates the book once the loan is returned. */
+export function useSubmitBookReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      transactionId: string
+      rating: number
+      comment?: string
+    }): Promise<void> => {
+      const res = await fetch(`/api/transactions/${input.transactionId}/review`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: input.rating, comment: input.comment || undefined }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not post your review'))
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: ['book-reviews'] })
+    },
+  })
+}
+
+/** Owner-side: one public reply to a review of their book. */
+export function useReplyToReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { reviewId: string; reply: string }): Promise<void> => {
+      const res = await fetch(`/api/reviews/${input.reviewId}/reply`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reply: input.reply }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not post your reply'))
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: ['book-reviews'] })
+    },
+  })
+}
+
+/** Any signed-in reader. Repeat reports from the same person count once. */
+export function useReportReview() {
+  return useMutation({
+    mutationFn: async (reviewId: string): Promise<void> => {
+      const res = await fetch(`/api/reviews/${reviewId}/report`, {
+        method: 'POST',
+        credentials: 'include',
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not send your report'))
+    },
+  })
 }

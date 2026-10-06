@@ -5,6 +5,8 @@ import { useSession } from '@/components/auth/SessionProvider'
 import { useCancelBorrow, useMyTransactions } from '@/lib/transactions/use-transactions'
 import { TransactionCard } from '@/components/transactions/TransactionCard'
 import { MeetupCard } from '@/components/transactions/MeetupCard'
+import { HandoffCard } from '@/components/transactions/HandoffCard'
+import { ReviewPanel } from '@/components/reviews/ReviewPanel'
 
 export default function BorrowingPage() {
   const { profile } = useSession()
@@ -70,6 +72,8 @@ export default function BorrowingPage() {
                 </button>
               )}
               <MeetupCard transaction={transaction} viewerId={profile.id} />
+              <HandoffCard transaction={transaction} role="borrower" />
+              <ReviewPanel transaction={transaction} role="borrower" />
             </TransactionCard>
           ))}
         </div>

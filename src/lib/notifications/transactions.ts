@@ -40,6 +40,61 @@ export async function sendBorrowDeclinedEmail(borrowerEmail: string, bookTitle: 
   await sendEmail(borrowerEmail, `Your request for ${bookTitle} was declined`, renderEmailLayout(body))
 }
 
+/**
+ * The owner minted the code but isn't the one who enters it, so this is how
+ * they learn the handoff actually went through.
+ */
+export async function sendPickupConfirmedEmail(
+  ownerEmail: string,
+  bookTitle: string,
+  borrowerName: string,
+  dueDate: Date | null
+) {
+  const due = dueDate
+    ? ` It's due back by <strong>${dueDate.toLocaleDateString("en-IN", { dateStyle: "medium" })}</strong>.`
+    : ""
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;color:#201c16;">
+      Pickup confirmed
+    </h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
+      ${borrowerName} entered your pickup code for <strong>${bookTitle}</strong>, so the loan has
+      started.${due}
+    </p>`
+  await sendEmail(ownerEmail, `${borrowerName} picked up ${bookTitle}`, renderEmailLayout(body))
+}
+
+export async function sendReturnConfirmedEmail(
+  ownerEmail: string,
+  bookTitle: string,
+  borrowerName: string,
+  settlement: { onTime: boolean; ownerBonus: number; penalty: number } | null
+) {
+  const earned: string[] = []
+  if (settlement && settlement.ownerBonus > 0) {
+    earned.push(`${settlement.ownerBonus.toLocaleString("en-IN")} pts for lending it`)
+  }
+  if (settlement && settlement.penalty > 0) {
+    earned.push(`${settlement.penalty.toLocaleString("en-IN")} pts from the late fee`)
+  }
+  const earnedLine = earned.length
+    ? `<p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#4a4238;">
+      You earned <strong>${earned.join("</strong> and <strong>")}</strong>.
+    </p>`
+    : ""
+
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;color:#201c16;">
+      Return confirmed
+    </h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
+      ${borrowerName} entered your return code for <strong>${bookTitle}</strong>${
+        settlement?.onTime ? ", on time" : ", past the due date"
+      }. The book is listed as available again and the deposit has been settled.
+    </p>${earnedLine}`
+  await sendEmail(ownerEmail, `${bookTitle} has been returned`, renderEmailLayout(body))
+}
+
 export async function sendMeetupProposedEmail(
   toEmail: string,
   bookTitle: string,
