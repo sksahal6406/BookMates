@@ -51,6 +51,18 @@ export const REASON_COPY: Record<PointsReason, ReasonCopy> = {
     label: "Referral bonus",
     detail: "For bringing someone new to ShelfShare",
   },
+  cancellation_fee: {
+    label: "Cancellation fee",
+    detail: "Kept when you cancel after the pickup was agreed",
+  },
+  cancellation_compensation: {
+    label: "Cancellation fee received",
+    detail: "Paid to you when a borrower cancels after the pickup was agreed",
+  },
+  owner_cancellation_penalty: {
+    label: "Cancellation penalty",
+    detail: "Charged when you cancel a loan you had already approved",
+  },
 }
 
 /** Month heading for a run of entries, e.g. "October 2026". */

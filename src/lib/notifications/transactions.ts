@@ -132,3 +132,21 @@ export async function sendMeetupRespondedEmail(
     renderEmailLayout(body)
   )
 }
+
+export async function sendLoanCancelledEmail(
+  toEmail: string,
+  bookTitle: string,
+  cancelledByName: string,
+  reason: string | null
+) {
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;color:#201c16;">
+      Loan cancelled
+    </h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
+      ${cancelledByName} cancelled the loan for <strong>${bookTitle}</strong> before it was handed over.
+      ${reason ? `They left this note: “${reason}”.` : ''}
+      The borrower's deposit has been returned in full. Open ShelfShare if you'd like to see the details.
+    </p>`
+  await sendEmail(toEmail, `Loan cancelled: ${bookTitle}`, renderEmailLayout(body))
+}

@@ -39,6 +39,10 @@ export const reviewSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
 })
 
+export const cancelSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+})
+
 export const ownerReplySchema = z.object({
   reply: z.string().trim().min(1, "Write a reply first").max(1000),
 })

@@ -12,7 +12,9 @@ import { DEFAULT_RADIUS } from "@/lib/geo/constants"
 import type { NearbyBook } from "@/lib/discover/types"
 import { HttpError } from "@/lib/api/http-error"
 import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
-import type { Book, Transaction, BookCondition, Prisma, Review, UserProfile } from "@prisma/client"
+import { assertEmailVerified } from "@/lib/auth/verification-gate"
+import { BORROWER_CANCEL_FEE_RATE, OWNER_CANCEL_PENALTY_POINTS } from "@/lib/transactions/constants"
+import type { Book, Transaction, BookCondition, PointsReason, Prisma, Review, UserProfile } from "@prisma/client"
 
 export type TransactionWithParties = Transaction & {
   book: Book
@@ -184,6 +186,7 @@ export async function createBook(
   book: Omit<Prisma.BookUncheckedCreateInput, "ownerId">
 ): Promise<Book> {
   const userId = await requireSessionUserId()
+  await assertEmailVerified(userId)
   return prisma.book.create({ data: { ...book, ownerId: userId } })
 }
 
@@ -204,6 +207,7 @@ export async function getUserBooks(userId: string): Promise<Book[]> {
 
 export async function requestBorrow(bookId: string): Promise<Transaction> {
   const userId = await requireSessionUserId()
+  await assertEmailVerified(userId)
 
   const book = await prisma.book.findUnique({ where: { id: bookId } })
   if (!book) throw new HttpError("Book not found", 404)
@@ -309,15 +313,95 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
   return cancelWithRefund(transactionId)
 }
 
-export async function cancelBorrowRequest(transactionId: string, callerId: string): Promise<Transaction> {
+/**
+ * Cancels a loan that hasn't been handed over yet.
+ *
+ * - `requested`: only the borrower can withdraw; the owner declines instead.
+ *   The deposit comes back in full.
+ * - `approved` (before the pickup code): either side. The borrower always gets
+ *   their full deposit back. A borrower who cancels after the meetup was agreed
+ *   forfeits BORROWER_CANCEL_FEE_RATE to the owner. An owner who cancels loses
+ *   OWNER_CANCEL_PENALTY_POINTS, removed from the economy.
+ * - `borrowed` or later: not cancellable — the book is out, so the return is the
+ *   only way forward.
+ */
+export async function cancelBorrowRequest(
+  transactionId: string,
+  callerId: string,
+  reason: string | null = null
+): Promise<Transaction> {
   const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
   if (!existing) throw new HttpError("Transaction not found", 404)
-  if (existing.borrowerId !== callerId) throw new HttpError("Forbidden", 403)
-  if (existing.status !== "requested") {
-    throw new HttpError("This request can no longer be cancelled", 400)
+
+  const isBorrower = existing.borrowerId === callerId
+  const isOwner = existing.ownerId === callerId
+  if (!isBorrower && !isOwner) throw new HttpError("Forbidden", 403)
+
+  if (existing.status === "requested") {
+    if (!isBorrower) throw new HttpError("Decline the request instead of cancelling it", 400)
+    return cancelWithRefund(transactionId)
+  }
+  if (existing.status !== "approved") {
+    throw new HttpError(
+      existing.status === "borrowed"
+        ? "The book has been handed over, so it can't be cancelled — return it instead"
+        : "This loan can no longer be cancelled",
+      400
+    )
   }
 
-  return cancelWithRefund(transactionId)
+  const depositPoints = existing.depositPoints
+  const borrowerFee =
+    isBorrower && existing.meetupStatus === "accepted"
+      ? Math.round(depositPoints * BORROWER_CANCEL_FEE_RATE)
+      : 0
+  const ownerPenalty = isOwner ? OWNER_CANCEL_PENALTY_POINTS : 0
+  const now = new Date()
+
+  return prisma.$transaction(async (tx) => {
+    // Conditional on still being `approved`, so a pickup landing at the same
+    // moment can't be cancelled out from under the borrower.
+    const moved = await tx.transaction.updateMany({
+      where: { id: transactionId, status: "approved" },
+      data: { status: "cancelled", cancelledAt: now, cancelledById: callerId, cancelReason: reason },
+    })
+    if (moved.count === 0) throw new HttpError("This loan can no longer be cancelled", 400)
+
+    await tx.book.update({ where: { id: existing.bookId }, data: { status: "available" } })
+    // Any unused pickup code is now dead — it must not register a handoff.
+    await tx.handoffCode.deleteMany({ where: { transactionId, usedAt: null } })
+
+    const ledgerRows: { userId: string; amount: number; reason: PointsReason }[] = [
+      { userId: existing.borrowerId, amount: depositPoints, reason: "deposit_refund" },
+    ]
+    if (borrowerFee > 0) {
+      ledgerRows.push({ userId: existing.borrowerId, amount: -borrowerFee, reason: "cancellation_fee" })
+      ledgerRows.push({ userId: existing.ownerId, amount: borrowerFee, reason: "cancellation_compensation" })
+    }
+    if (ownerPenalty > 0) {
+      ledgerRows.push({
+        userId: existing.ownerId,
+        amount: -ownerPenalty,
+        reason: "owner_cancellation_penalty",
+      })
+    }
+
+    await tx.pointsLedger.createMany({
+      data: ledgerRows.map((row) => ({ ...row, transactionId })),
+    })
+    await tx.userProfile.update({
+      where: { id: existing.borrowerId },
+      data: { pointsBalance: { increment: depositPoints - borrowerFee } },
+    })
+    if (borrowerFee > 0 || ownerPenalty > 0) {
+      await tx.userProfile.update({
+        where: { id: existing.ownerId },
+        data: { pointsBalance: { increment: borrowerFee - ownerPenalty } },
+      })
+    }
+
+    return tx.transaction.findUniqueOrThrow({ where: { id: transactionId } })
+  })
 }
 
 export interface ProposeMeetupInput {

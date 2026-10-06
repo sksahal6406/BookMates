@@ -21,6 +21,7 @@ const EARNED_REASONS = [
   "lending_bonus",
   "completion_bonus",
   "late_compensation",
+  "cancellation_compensation",
   "referral",
 ] as const
 

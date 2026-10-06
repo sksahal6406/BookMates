@@ -18,6 +18,13 @@ export default function NewBookPage() {
         List a book
       </h1>
 
+      {!profile.emailVerified && (
+        <p className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+          Verify your email before you list a book. Check your inbox for the link, or use the
+          resend button at the top of the page.
+        </p>
+      )}
+
       <BookForm
         submitLabel="List book"
         submitting={createBook.isPending}

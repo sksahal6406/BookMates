@@ -49,6 +49,9 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
 
   const borrowBlockedReason = (() => {
     if (!profile || !book) return null
+    if (!profile.emailVerified) {
+      return 'Verify your email before you request a book. Check your inbox for the link.'
+    }
     if (profile.pointsBalance < MIN_POINTS_TO_BORROW) {
       return `You need at least ${MIN_POINTS_TO_BORROW} points to borrow. Your balance is ${profile.pointsBalance}.`
     }

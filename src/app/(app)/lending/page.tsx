@@ -8,6 +8,7 @@ import { TransactionCard } from '@/components/transactions/TransactionCard'
 import { MeetupCard } from '@/components/transactions/MeetupCard'
 import { HandoffCard } from '@/components/transactions/HandoffCard'
 import { ReviewPanel } from '@/components/reviews/ReviewPanel'
+import { CancelLoanButton } from '@/components/transactions/CancelLoanButton'
 
 export default function LendingPage() {
   const { profile } = useSession()
@@ -103,6 +104,7 @@ export default function LendingPage() {
               )}
               <MeetupCard transaction={transaction} viewerId={profile.id} />
               <HandoffCard transaction={transaction} role="owner" />
+              <CancelLoanButton transaction={transaction} role="owner" />
               <ReviewPanel transaction={transaction} role="owner" />
             </TransactionCard>
           ))}

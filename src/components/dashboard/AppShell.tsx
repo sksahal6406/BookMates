@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { useSession } from '@/components/auth/SessionProvider'
 import { Sidebar } from './Sidebar'
+import { VerifyEmailBanner } from './VerifyEmailBanner'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, loading } = useSession()
@@ -64,7 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+        {!profile.emailVerified && <VerifyEmailBanner />}
+        {children}
+      </main>
     </div>
   )
 }

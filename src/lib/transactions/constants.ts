@@ -44,3 +44,16 @@ export const LATE_PENALTY_RATE_PER_DAY = 0.05
 
 /** …capped here, so a late return never eats the entire deposit. */
 export const LATE_PENALTY_MAX_RATE = 0.5
+
+/**
+ * Borrower cancels after the meetup is agreed: they forfeit this share of the
+ * deposit, paid to the owner as `cancellation_compensation`. Before a meetup is
+ * agreed, a borrower can cancel for free.
+ */
+export const BORROWER_CANCEL_FEE_RATE = 0.1
+
+/**
+ * Owner cancels an approved loan: they lose this many points (removed from the
+ * economy). The borrower always gets their full deposit back either way.
+ */
+export const OWNER_CANCEL_PENALTY_POINTS = 20

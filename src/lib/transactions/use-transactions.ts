@@ -230,3 +230,23 @@ export function useReportReview() {
     },
   })
 }
+
+/** Cancels an approved loan (before pickup) or withdraws a request. Either side can cancel an approved loan. */
+export function useCancelLoan() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { transactionId: string; reason?: string }): Promise<void> => {
+      const res = await fetch(`/api/transactions/${input.transactionId}/cancel`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: input.reason || undefined }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not cancel this loan'))
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: ['points-history'] })
+    },
+  })
+}
