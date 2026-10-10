@@ -135,6 +135,64 @@ export async function sendWaitlistSignupNotification(
   await sendEmail(WAITLIST_NOTIFY_EMAIL, "New ShelfShare waitlist signup", renderEmailLayout(body))
 }
 
+const CONTACT_NOTIFY_EMAIL = "shubhampatel0513@gmail.com"
+
+export async function sendContactFormNotification(
+  name: string,
+  email: string,
+  message: string,
+  phone: string | null = null
+) {
+  const row = (label: string, value: string) => `
+    <tr>
+      <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;vertical-align:top;">${label}</td>
+      <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${value}</td>
+    </tr>`
+
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
+      New contact form submission
+    </h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">Someone reached out through the ShelfShare contact form.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${row("Name", name)}
+      ${row("Email", email)}
+      ${phone ? row("Phone", phone) : ""}
+      ${row("Message", message.replace(/\n/g, "<br/>"))}
+    </table>`
+
+  await sendEmail(CONTACT_NOTIFY_EMAIL, `ShelfShare contact form: ${name}`, renderEmailLayout(body))
+}
+
+export async function sendContactConfirmationEmail(email: string, name: string) {
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">
+          <div style="width:48px;height:48px;border-radius:9999px;background-color:#2f4a3c;line-height:48px;text-align:center;">
+            <span style="color:#f6efe1;font-size:20px;">&#10003;</span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            Thanks for reaching out, ${name}!
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:16px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            We&rsquo;ve received your message and will get back to you as soon as we can.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, "We got your message — ShelfShare", renderEmailLayout(body))
+}
+
 export async function sendOtpEmail(email: string, code: string, purpose: "register" | "login") {
   const subject =
     purpose === "register" ? "Your ShelfShare verification code" : "Your ShelfShare sign-in code"

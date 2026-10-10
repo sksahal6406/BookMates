@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AlertCircle } from 'lucide-react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useSession } from '@/components/auth/SessionProvider'
 import { useApproveBorrow, useDeclineBorrow, useMyTransactions } from '@/lib/transactions/use-transactions'
 import { TransactionCard } from '@/components/transactions/TransactionCard'
@@ -16,6 +17,7 @@ export default function LendingPage() {
   const approveBorrow = useApproveBorrow()
   const declineBorrow = useDeclineBorrow()
   const [error, setError] = useState<string | null>(null)
+  const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 220, easing: 'ease-out' })
 
   if (!profile) return null
 
@@ -60,7 +62,7 @@ export default function LendingPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div ref={listRef} className="space-y-4">
           {error && <p className="text-sm text-accent">{error}</p>}
           {transactions.map((transaction) => (
             <TransactionCard key={transaction.id} transaction={transaction} role="owner">

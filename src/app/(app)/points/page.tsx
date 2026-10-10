@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertCircle, Coins } from 'lucide-react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { usePointsHistory } from '@/lib/points/use-points'
 import { REASON_COPY, formatPoints, monthLabel } from '@/lib/points/labels'
 import type { PointsHistoryEntry } from '@/lib/points/types'
@@ -56,6 +57,7 @@ function StatCard({
 
 export default function PointsPage() {
   const query = usePointsHistory()
+  const [historyRef] = useAutoAnimate<HTMLDivElement>({ duration: 220, easing: 'ease-out' })
 
   // Every page carries a summary; the first one is the one we show, so the
   // cards don't shift as more history loads.
@@ -137,7 +139,7 @@ export default function PointsPage() {
                 </p>
               </div>
             ) : (
-              <div className="mt-4 space-y-6">
+              <div ref={historyRef} className="mt-4 space-y-6">
                 {groups.map((group) => (
                   <div key={group.month}>
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

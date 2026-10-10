@@ -40,11 +40,7 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen bg-neutral-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-primary">
-            <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
+          <Link href="/" className="font-display text-xl font-semibold text-foreground">
             ShelfShare
           </Link>
           <h2 className="mt-6 text-3xl font-bold text-neutral-900">{sent ? 'Check your email' : 'Forgot password?'}</h2>

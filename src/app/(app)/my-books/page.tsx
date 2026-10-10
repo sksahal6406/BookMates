@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { AlertCircle, Plus } from 'lucide-react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useSession } from '@/components/auth/SessionProvider'
 import { useMyBooks } from '@/lib/my-books/use-my-books'
 import { MyBookCard, MyBookCardSkeleton } from '@/components/my-books/MyBookCard'
@@ -9,6 +10,7 @@ import { MyBookCard, MyBookCardSkeleton } from '@/components/my-books/MyBookCard
 export default function MyBooksPage() {
   const { profile } = useSession()
   const query = useMyBooks()
+  const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 220, easing: 'ease-out' })
 
   if (!profile) return null
 
@@ -70,7 +72,7 @@ export default function MyBooksPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div ref={gridRef} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {books.map((book) => (
             <MyBookCard key={book.id} book={book} />
           ))}

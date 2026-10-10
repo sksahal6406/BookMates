@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
 
 export default function SignupPage() {
@@ -18,6 +19,7 @@ export default function SignupPage() {
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [formRef] = useAutoAnimate<HTMLDivElement>({ duration: 250, easing: 'ease-out' })
 
   const switchMode = (next: 'password' | 'otp') => {
     setMode(next)
@@ -121,30 +123,32 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-primary">
-            <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
+          <Link href="/" className="font-display text-xl font-semibold text-foreground">
             ShelfShare
           </Link>
-          <h2 className="mt-6 text-3xl font-bold text-neutral-900">Create your account</h2>
-          <p className="mt-2 text-neutral-600">Join Ahmedabad&apos;s book sharing community</p>
+          <h2 className="font-display mt-6 text-3xl font-semibold text-foreground">Create your account</h2>
+          <p className="mt-2 text-muted-foreground">Join Ahmedabad&apos;s book sharing community</p>
         </div>
 
-        <div className="bg-white py-8 px-6 shadow-sm rounded-xl border border-neutral-200">
+        <div className="bg-card py-8 px-6 rounded-3xl border border-border">
           <div className="mb-6">
-            <div className="flex gap-2 bg-neutral-100 rounded-lg p-1" role="radiogroup">
+            <div className="relative flex bg-muted rounded-xl p-1" role="radiogroup">
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-card shadow-sm transition-transform duration-300 ease-out ${
+                  mode === 'otp' ? 'translate-x-full' : 'translate-x-0'
+                }`}
+              />
               <button
                 type="button"
                 role="radio"
                 aria-checked={mode === 'password'}
                 onClick={() => switchMode('password')}
-                className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors ${
-                  mode === 'password' ? 'bg-white text-primary shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+                className={`relative z-10 flex-1 py-2 px-4 text-sm font-medium transition-colors ${
+                  mode === 'password' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Password
@@ -154,8 +158,8 @@ export default function SignupPage() {
                 role="radio"
                 aria-checked={mode === 'otp'}
                 onClick={() => switchMode('otp')}
-                className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors ${
-                  mode === 'otp' ? 'bg-white text-primary shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+                className={`relative z-10 flex-1 py-2 px-4 text-sm font-medium transition-colors ${
+                  mode === 'otp' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Email code
@@ -163,16 +167,18 @@ export default function SignupPage() {
             </div>
           </div>
 
+          <div ref={formRef}>
+
           {mode === 'password' ? (
             <form onSubmit={handlePasswordSubmit} className="space-y-5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
                   {error}
                 </div>
               )}
 
               <div>
-                <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="name" className="block text-sm font-medium text-foreground mb-1.5">
                   Full name
                 </label>
                 <input
@@ -183,14 +189,14 @@ export default function SignupPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="John Doe"
                   disabled={loading}
                 />
               </div>
 
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="email" className="block text-sm font-medium text-foreground mb-1.5">
                   Email address
                 </label>
                 <input
@@ -201,14 +207,14 @@ export default function SignupPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="you@example.com"
                   disabled={loading}
                 />
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
                   Password
                 </label>
                 <input
@@ -220,15 +226,15 @@ export default function SignupPage() {
                   minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="••••••••"
                   disabled={loading}
                 />
-                <p className="mt-1 text-xs text-neutral-500">At least 8 characters</p>
+                <p className="mt-1 text-xs text-muted-foreground">At least 8 characters</p>
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1.5">
                   Confirm password
                 </label>
                 <input
@@ -239,7 +245,7 @@ export default function SignupPage() {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="••••••••"
                   disabled={loading}
                 />
@@ -248,7 +254,7 @@ export default function SignupPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-4 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/90 focus:ring-2 focus:ring-secondary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Creating account...' : 'Create account'}
               </button>
@@ -256,13 +262,13 @@ export default function SignupPage() {
           ) : otpStep === 'request' ? (
             <form onSubmit={handleRequestCode} className="space-y-5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
                   {error}
                 </div>
               )}
 
               <div>
-                <label htmlFor="otp-name" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="otp-name" className="block text-sm font-medium text-foreground mb-1.5">
                   Full name
                 </label>
                 <input
@@ -273,14 +279,14 @@ export default function SignupPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="John Doe"
                   disabled={loading}
                 />
               </div>
 
               <div>
-                <label htmlFor="otp-email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="otp-email" className="block text-sm font-medium text-foreground mb-1.5">
                   Email address
                 </label>
                 <input
@@ -291,7 +297,7 @@ export default function SignupPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="you@example.com"
                   disabled={loading}
                 />
@@ -300,7 +306,7 @@ export default function SignupPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-4 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/90 focus:ring-2 focus:ring-secondary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Sending code...' : 'Send code'}
               </button>
@@ -308,17 +314,17 @@ export default function SignupPage() {
           ) : (
             <form onSubmit={handleVerifyCode} className="space-y-5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
                   {error}
                 </div>
               )}
 
-              <p className="text-sm text-neutral-600">
-                We sent a 6-digit code to <span className="font-medium">{email}</span>.
+              <p className="text-sm text-muted-foreground">
+                We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
               </p>
 
               <div>
-                <label htmlFor="code" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="code" className="block text-sm font-medium text-foreground mb-1.5">
                   Verification code
                 </label>
                 <input
@@ -331,17 +337,17 @@ export default function SignupPage() {
                   maxLength={6}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow text-center text-2xl tracking-[0.5em] font-mono"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow text-center text-2xl tracking-[0.5em] font-mono"
                   placeholder="000000"
                   disabled={loading}
                 />
-                <p className="mt-1 text-xs text-neutral-500">Expires in 10 minutes</p>
+                <p className="mt-1 text-xs text-muted-foreground">Expires in 10 minutes</p>
               </div>
 
               <button
                 type="submit"
                 disabled={loading || code.length !== 6}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-4 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/90 focus:ring-2 focus:ring-secondary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Verifying...' : 'Verify & create account'}
               </button>
@@ -356,16 +362,17 @@ export default function SignupPage() {
               </button>
             </form>
           )}
+          </div>
         </div>
 
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           Already have an account?{' '}
           <Link href="/auth/login" className="font-medium text-primary hover:text-accent">
             Sign in
           </Link>
         </p>
 
-        <p className="text-center text-xs text-neutral-500">
+        <p className="text-center text-xs text-muted-foreground">
           By creating an account, you agree to our{' '}
           <Link href="/terms" className="underline hover:text-primary">Terms of Service</Link>
           {' '}and{' '}

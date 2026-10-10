@@ -32,8 +32,9 @@ Prisma reads `DATABASE_URL`/`DIRECT_URL` from `.env` (not `.env.local` — that'
 
 ## Branch strategy
 
-- `main` — the only branch Vercel deploys (`vercel.json`'s `ignoreCommand` skips builds for every other branch/PR). This is the live, public state.
+- `main` — the live, public production state.
 - `product` — active MVP development. Kept in sync with `main` via fast-forward merges so shared infra (Prisma schema/migrations, auth lib, the pre-launch gate mechanism) doesn't diverge into conflicting histories. Rebase/fast-forward from `main` periodically rather than letting it drift.
+- Vercel deploys `main` and `product` only (`vercel.json`'s `ignoreCommand` skips builds for every other branch/PR). `product` deployments need `WAITLIST_ONLY_MODE=false` set for that environment, or the pre-launch gate will redirect everything except `/` and `/api/*` back to `/`.
 - Never commit without explicit user permission, and always confirm which branch a commit/push should target before doing it — don't assume the currently checked-out branch is correct.
 
 ## Pre-launch gate (`src/proxy.ts`)
