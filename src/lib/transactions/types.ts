@@ -1,10 +1,12 @@
 // Client-safe shape of a transaction as the API actually returns it —
-// passwordHash and the book's true coordinates stripped server-side by
-// toPublicTransaction (src/lib/auth/serialize.ts).
+// both parties reduced to the counterparty allowlist (no email, no location)
+// and the book's true coordinates stripped server-side by toPublicTransaction
+// (src/lib/auth/serialize.ts).
 
-import type { Book, HandoffKind, Review, Transaction, UserProfile } from '@prisma/client'
+import type { Book, HandoffKind, Review, Transaction } from '@prisma/client'
+import type { CounterpartyProfile } from '@/lib/auth/serialize'
 
-type PublicUser = Omit<UserProfile, 'passwordHash'>
+type PublicUser = CounterpartyProfile
 type PublicBook = Omit<Book, 'latitude' | 'longitude'>
 
 export type PublicTransaction = Transaction & {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { z } from "zod"
 import { sendContactFormNotification, sendContactConfirmationEmail } from "@/lib/auth/mailer"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -11,6 +13,8 @@ const contactSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // Each submission emails two inboxes, so keep it from being used to spam.
+    await rateLimit("contact-ip", clientIp(request), 5, 60 * 60)
     const body = await request.json()
     const { name, phone, email, message } = contactSchema.parse(body)
 
@@ -25,14 +29,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message: "Message sent!" })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Contact form error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Contact form error")
   }
 }

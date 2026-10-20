@@ -3,6 +3,7 @@ import { z } from "zod"
 import { getSessionUser } from "@/lib/auth/session"
 import { getBookById, getNearbyBookById, updateBook, deleteBook, uploadBookPhotos } from "@/lib/api/books"
 import { bookFieldsSchema } from "@/lib/books/schema"
+import { handleApiError } from "@/lib/api/http-error"
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -94,15 +95,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/books/
     const book = await updateBook(bookId, { ...parsed, photos: [...keptPhotos, ...newPhotos] })
     return NextResponse.json({ book })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Update book error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Update book error")
   }
 }
 

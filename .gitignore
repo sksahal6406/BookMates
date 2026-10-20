@@ -36,7 +36,7 @@ yarn-error.log*
 
 # vercel
 .vercel
-
+/.agents
 # local file uploads
 /public/uploads
 

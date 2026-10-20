@@ -13,6 +13,7 @@ import type { NearbyBook } from "@/lib/discover/types"
 import { HttpError } from "@/lib/api/http-error"
 import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
 import { assertEmailVerified } from "@/lib/auth/verification-gate"
+import { MAX_BOOK_PHOTOS, validateImageUpload } from "@/lib/uploads/image"
 import { BORROWER_CANCEL_FEE_RATE, OWNER_CANCEL_PENALTY_POINTS } from "@/lib/transactions/constants"
 import type { Book, Transaction, BookCondition, PointsReason, Prisma, Review, UserProfile } from "@prisma/client"
 
@@ -503,14 +504,19 @@ export async function getTransactionById(id: string): Promise<TransactionWithPar
 const UPLOAD_DIR = join(process.cwd(), "public", "uploads", "books")
 
 export async function uploadBookPhotos(files: File[]): Promise<string[]> {
-  const userId = await requireSessionUserId()
+  await requireSessionUserId()
+
+  if (files.length > MAX_BOOK_PHOTOS) {
+    throw new HttpError(`You can upload at most ${MAX_BOOK_PHOTOS} photos`, 400)
+  }
+  // Validate every file before writing any, so one bad photo doesn't leave
+  // the others orphaned on disk.
+  const validated = await Promise.all(files.map(validateImageUpload))
 
   await mkdir(UPLOAD_DIR, { recursive: true })
 
   const urls: string[] = []
-  for (const file of files) {
-    const filename = `${userId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_")}`
-    const buffer = Buffer.from(await file.arrayBuffer())
+  for (const { buffer, filename } of validated) {
     await writeFile(join(UPLOAD_DIR, filename), buffer)
     urls.push(`/uploads/books/${filename}`)
   }

@@ -249,20 +249,24 @@ export async function redeemHandoffCode(
   if (!record) {
     throw new HttpError("No code has been generated yet — ask the owner for one", 400)
   }
-  if (record.attempts >= HANDOFF_CODE_MAX_ATTEMPTS) {
-    throw new HttpError("Too many wrong attempts — ask the owner for a new code", 400)
-  }
   if (record.expiresAt < new Date()) {
     throw new HttpError("That code has expired — ask the owner for a new one", 400)
   }
 
+  // Take an attempt before comparing: "add one if still under the limit" is one
+  // atomic statement, so a burst of parallel guesses can't all slip past a
+  // counter that was read first and bumped afterwards.
+  const attempt = await prisma.handoffCode.updateMany({
+    where: { id: record.id, usedAt: null, attempts: { lt: HANDOFF_CODE_MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  })
+  if (attempt.count === 0) {
+    throw new HttpError("Too many wrong attempts — ask the owner for a new code", 400)
+  }
+
   if (record.codeHash !== sha256Hex(normalizeCode(rawCode))) {
-    const { attempts } = await prisma.handoffCode.update({
-      where: { id: record.id },
-      data: { attempts: { increment: 1 } },
-      select: { attempts: true },
-    })
-    const remaining = Math.max(0, HANDOFF_CODE_MAX_ATTEMPTS - attempts)
+    // Close enough under concurrency; the lock itself above is exact.
+    const remaining = Math.max(0, HANDOFF_CODE_MAX_ATTEMPTS - (record.attempts + 1))
     throw new HttpError(
       remaining > 0
         ? `That code isn't right — ${remaining} ${remaining === 1 ? "try" : "tries"} left`
