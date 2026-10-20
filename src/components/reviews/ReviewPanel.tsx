@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { PublicTransaction } from '@/lib/transactions/types'
 import {
+  useRateOwner,
   useReplyToReview,
   useSubmitBookReview,
   type TransactionRole,
@@ -101,6 +102,82 @@ function BorrowerReview({ transaction }: { transaction: PublicTransaction }) {
         className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent disabled:opacity-50"
       >
         {submit.isPending ? 'Posting…' : 'Post review'}
+      </button>
+    </form>
+  )
+}
+
+/**
+ * Shown to the borrower on a `returned` loan: rates their experience with the
+ * book's owner (pickup, communication, condition of the handoff) — separate
+ * from the book review above. One rating per loan.
+ */
+export function OwnerRatingPanel({ transaction }: { transaction: PublicTransaction }) {
+  const rateOwner = useRateOwner()
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  if (transaction.status !== 'returned') return null
+
+  if (transaction.ownerRating !== null) {
+    return (
+      <div className="rounded-xl border border-border bg-muted/40 p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Your rating of {transaction.owner.name ?? 'the owner'}
+        </p>
+        <div className="mt-1 flex items-center gap-2">
+          <StarDisplay value={transaction.ownerRating} />
+        </div>
+        {transaction.ownerReview && (
+          <p className="mt-2 text-sm text-foreground">{transaction.ownerReview}</p>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="rounded-xl border border-border bg-card p-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (rating === 0) {
+          setError('Pick a star rating first')
+          return
+        }
+        setError(null)
+        rateOwner.mutate(
+          { transactionId: transaction.id, rating, comment },
+          { onError: (err) => setError(err instanceof Error ? err.message : 'Could not post your rating') }
+        )
+      }}
+    >
+      <p className="text-sm font-medium text-foreground">
+        How was your experience with {transaction.owner.name ?? 'the owner'}?
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        Rate the pickup, communication, and handoff — this is separate from your book review.
+      </p>
+      <div className="mt-3">
+        <StarPicker value={rating} onChange={setRating} />
+      </div>
+      <label className="mt-3 block">
+        <span className="mb-1 block text-xs font-medium text-muted-foreground">Comment (optional)</span>
+        <textarea
+          className={`${inputClass} min-h-20`}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          maxLength={1000}
+          placeholder="Easy to coordinate with, on time, book matched the listing..."
+        />
+      </label>
+      {error && <p className="mt-2 text-sm text-accent">{error}</p>}
+      <button
+        type="submit"
+        disabled={rateOwner.isPending}
+        className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent disabled:opacity-50"
+      >
+        {rateOwner.isPending ? 'Posting…' : 'Rate owner'}
       </button>
     </form>
   )

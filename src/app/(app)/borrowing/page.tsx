@@ -7,7 +7,7 @@ import { useCancelBorrow, useMyTransactions } from '@/lib/transactions/use-trans
 import { TransactionCard } from '@/components/transactions/TransactionCard'
 import { MeetupCard } from '@/components/transactions/MeetupCard'
 import { HandoffCard } from '@/components/transactions/HandoffCard'
-import { ReviewPanel } from '@/components/reviews/ReviewPanel'
+import { OwnerRatingPanel, ReviewPanel } from '@/components/reviews/ReviewPanel'
 import { CancelLoanButton } from '@/components/transactions/CancelLoanButton'
 
 export default function BorrowingPage() {
@@ -78,6 +78,7 @@ export default function BorrowingPage() {
               <HandoffCard transaction={transaction} role="borrower" />
               <CancelLoanButton transaction={transaction} role="borrower" />
               <ReviewPanel transaction={transaction} role="borrower" />
+              <OwnerRatingPanel transaction={transaction} />
             </TransactionCard>
           ))}
         </div>

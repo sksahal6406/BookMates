@@ -46,3 +46,8 @@ export const cancelSchema = z.object({
 export const ownerReplySchema = z.object({
   reply: z.string().trim().min(1, "Write a reply first").max(1000),
 })
+
+export const ownerRatingSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional(),
+})

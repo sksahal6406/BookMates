@@ -198,6 +198,29 @@ export function useSubmitBookReview() {
   })
 }
 
+/** Borrower-side: rates their experience with the owner once the loan is returned. */
+export function useRateOwner() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      transactionId: string
+      rating: number
+      comment?: string
+    }): Promise<void> => {
+      const res = await fetch(`/api/transactions/${input.transactionId}/rate-owner`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: input.rating, comment: input.comment || undefined }),
+      })
+      if (!res.ok) throw new Error(await parseError(res, 'Could not post your rating'))
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-transactions'] })
+    },
+  })
+}
+
 /** Owner-side: one public reply to a review of their book. */
 export function useReplyToReview() {
   const queryClient = useQueryClient()

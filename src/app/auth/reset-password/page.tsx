@@ -57,14 +57,14 @@ function ResetPasswordContent() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <Link href="/" className="font-display text-xl font-semibold text-foreground">
             ShelfShare
           </Link>
-          <h2 className="mt-6 text-3xl font-bold text-neutral-900">{linkInvalid ? 'Invalid link' : 'Set new password'}</h2>
-          <p className="mt-2 text-neutral-600">
+          <h2 className="font-display mt-6 text-3xl font-semibold text-foreground">{linkInvalid ? 'Invalid link' : 'Set new password'}</h2>
+          <p className="mt-2 text-muted-foreground">
             {linkInvalid
               ? 'This password reset link is invalid or has expired'
               : 'Enter your new password below'}
@@ -72,16 +72,16 @@ function ResetPasswordContent() {
         </div>
 
         {!linkInvalid && (
-          <div className="bg-white py-8 px-6 shadow-sm rounded-xl border border-neutral-200">
+          <div className="bg-card py-8 px-6 rounded-3xl border border-border">
             <form onSubmit={handleSubmit} className="space-y-5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
                   {error}
                 </div>
               )}
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
                   New password
                 </label>
                 <input
@@ -93,15 +93,15 @@ function ResetPasswordContent() {
                   minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="••••••••"
                   disabled={loading}
                 />
-                <p className="mt-1 text-xs text-neutral-500">At least 8 characters</p>
+                <p className="mt-1 text-xs text-muted-foreground">At least 8 characters</p>
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1.5">
                   Confirm new password
                 </label>
                 <input
@@ -112,7 +112,7 @@ function ResetPasswordContent() {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="••••••••"
                   disabled={loading}
                 />
@@ -121,7 +121,7 @@ function ResetPasswordContent() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-4 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/90 focus:ring-2 focus:ring-secondary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
@@ -139,7 +139,7 @@ function ResetPasswordContent() {
           </div>
         )}
 
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           <Link href="/auth/login" className="font-medium text-primary hover:text-accent">
             Back to sign in
           </Link>
@@ -151,7 +151,7 @@ function ResetPasswordContent() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-neutral-50 flex items-center justify-center"><p className="text-neutral-600">Loading...</p></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>}>
       <ResetPasswordContent />
     </Suspense>
   )
