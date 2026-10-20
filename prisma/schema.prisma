@@ -151,6 +151,18 @@ model EmailOtp {
   @@map("email_otps")
 }
 
+// One tally per (limiter name, caller, time slice) — see src/lib/rate-limit.ts.
+// `id` is "<name>:<key>:<slice>", so a fresh slice starts a fresh row and old
+// rows are simply never read again; `expiresAt` lets them be swept away.
+model RateLimit {
+  id        String   @id
+  count     Int
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}
+
 model RefreshToken {
   id               String    @id @default(cuid())
   userId           String    @map("user_id")

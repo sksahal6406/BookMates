@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { z } from "zod"
+import { handleApiError } from "@/lib/api/http-error"
 import { getSessionUser } from "@/lib/auth/session"
 import { createBook, uploadBookPhotos } from "@/lib/api/books"
 import { bookFieldsSchema } from "@/lib/books/schema"
@@ -37,14 +37,7 @@ export async function POST(request: NextRequest) {
     const book = await createBook({ ...parsed, photos })
     return NextResponse.json({ book }, { status: 201 })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Create book error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    // handleApiError also maps HttpError (e.g. a rejected upload) to its 4xx.
+    return handleApiError(error, "Create book error")
   }
 }

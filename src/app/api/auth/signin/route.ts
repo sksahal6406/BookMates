@@ -7,6 +7,8 @@ import { signAccessToken } from "@/lib/auth/jwt"
 import { issueRefreshToken } from "@/lib/auth/tokens"
 import { setAuthCookies } from "@/lib/auth/cookies"
 import { toPublicUser } from "@/lib/auth/serialize"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
 
 const signinSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -15,8 +17,11 @@ const signinSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // Before the (slow) password hash, so a flood can't be used to burn CPU.
+    await rateLimit("signin-ip", clientIp(request), 20, 15 * 60)
     const body = await request.json()
     const { email, password } = signinSchema.parse(body)
+    await rateLimit("signin-email", email.toLowerCase(), 5, 15 * 60)
 
     const profile = await prisma.userProfile.findUnique({ where: { email } })
     if (!profile || !profile.passwordHash) {
@@ -40,14 +45,6 @@ export async function POST(request: NextRequest) {
       user: toPublicUser(profile),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Signin error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Signin error")
   }
 }

@@ -9,3 +9,7 @@ export const PASSWORD_RESET_TOKEN_TTL_SECONDS = 60 * 60 // 1 hour
 
 export const OTP_TTL_SECONDS = 10 * 60 // 10 minutes
 export const OTP_MAX_ATTEMPTS = 5
+
+/** At most this many codes per email+purpose in the window — each code brings its own guesses. */
+export const OTP_MAX_REQUESTS_PER_WINDOW = 3
+export const OTP_REQUEST_WINDOW_SECONDS = 15 * 60

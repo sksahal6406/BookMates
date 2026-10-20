@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
 import { toPublicUser } from "@/lib/auth/serialize"
 import { updateCurrentUserProfile, uploadAvatar } from "@/lib/api/profile"
+import { handleApiError } from "@/lib/api/http-error"
 
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
@@ -43,14 +44,6 @@ export async function PATCH(request: NextRequest) {
     const profile = await updateCurrentUserProfile(updates)
     return NextResponse.json({ user: toPublicUser(profile) })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Update profile error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Update profile error")
   }
 }

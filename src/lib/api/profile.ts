@@ -5,6 +5,7 @@ import { writeFile, mkdir } from "fs/promises"
 import { join } from "path"
 import { prisma } from "@/lib/prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
+import { validateImageUpload } from "@/lib/uploads/image"
 import type { Prisma, UserProfile } from "@prisma/client"
 
 async function requireSessionUserId(): Promise<string> {
@@ -23,12 +24,11 @@ export async function updateCurrentUserProfile(
 const AVATAR_UPLOAD_DIR = join(process.cwd(), "public", "uploads", "avatars")
 
 export async function uploadAvatar(file: File): Promise<string> {
-  const userId = await requireSessionUserId()
+  await requireSessionUserId()
+
+  const { buffer, filename } = await validateImageUpload(file)
 
   await mkdir(AVATAR_UPLOAD_DIR, { recursive: true })
-
-  const filename = `${userId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_")}`
-  const buffer = Buffer.from(await file.arrayBuffer())
   await writeFile(join(AVATAR_UPLOAD_DIR, filename), buffer)
   return `/uploads/avatars/${filename}`
 }

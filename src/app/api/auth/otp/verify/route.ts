@@ -7,6 +7,8 @@ import { signAccessToken } from "@/lib/auth/jwt"
 import { issueRefreshToken } from "@/lib/auth/tokens"
 import { setAuthCookies } from "@/lib/auth/cookies"
 import { toPublicUser } from "@/lib/auth/serialize"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
 
 // PRD §5.4 — every new account starts with this many points. Kept in sync
 // with the password-signup route (src/app/api/auth/signup/route.ts).
@@ -26,6 +28,8 @@ const otpVerifySchema = z
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-code guess limits live in verifyEmailOtp; this is the per-caller one.
+    await rateLimit("otp-verify-ip", clientIp(request), 20, 15 * 60)
     const body = await request.json()
     const { email, code, purpose, name } = otpVerifySchema.parse(body)
 
@@ -66,14 +70,6 @@ export async function POST(request: NextRequest) {
       user: toPublicUser(profile),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("OTP verify error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "OTP verify error")
   }
 }
