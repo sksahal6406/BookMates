@@ -6,6 +6,7 @@ import { sendPasswordResetEmail } from "@/lib/auth/mailer"
 import { PASSWORD_RESET_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
 import { handleApiError } from "@/lib/api/http-error"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
 
 const resetPasswordSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -31,6 +32,13 @@ export async function POST(request: NextRequest) {
       sendPasswordResetEmail(profile.email, token).catch((err) =>
         console.error("Failed to send password reset email:", err)
       )
+      await logEvent(prisma, {
+        actorId: profile.id,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.password_reset_requested",
+        metadata: { ip: clientIp(request) },
+      })
     }
 
     return NextResponse.json({

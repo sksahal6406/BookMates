@@ -11,6 +11,7 @@ import { toPublicUser } from "@/lib/auth/serialize"
 import { EMAIL_VERIFY_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
 import { handleApiError } from "@/lib/api/http-error"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
 
 // PRD §5.4 — every new account starts with this many points.
 const WELCOME_POINTS = 500
@@ -40,6 +41,13 @@ export async function POST(request: NextRequest) {
       })
       await tx.pointsLedger.create({
         data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
+      })
+      await logEvent(tx, {
+        actorId: created.id,
+        entityType: "user",
+        entityId: created.id,
+        action: "auth.signup",
+        metadata: { ip: clientIp(request) },
       })
       return created
     })

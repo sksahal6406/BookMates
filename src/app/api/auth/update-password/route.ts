@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma/client"
 import { hashPassword } from "@/lib/auth/password"
 import { consumeVerificationToken, revokeAllRefreshTokensForUser } from "@/lib/auth/tokens"
 import { clearAuthCookies } from "@/lib/auth/cookies"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
 
 const updatePasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required"),
@@ -13,6 +16,10 @@ const updatePasswordSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // Mirrors the limit on /reset-password — this is the other half of the
+    // same account-takeover surface, so it gets the same per-IP throttle.
+    await rateLimit("update-password-ip", clientIp(request), 10, 60 * 60)
+
     const body = await request.json()
     const { token, password } = updatePasswordSchema.parse(body)
 
@@ -32,16 +39,16 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies()
     clearAuthCookies(cookieStore)
 
+    await logEvent(prisma, {
+      actorId: consumed.userId,
+      entityType: "user",
+      entityId: consumed.userId,
+      action: "auth.password_reset_completed",
+      metadata: { ip: clientIp(request) },
+    })
+
     return NextResponse.json({ message: "Password updated successfully" })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Update password error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Update password error")
   }
 }

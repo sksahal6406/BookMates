@@ -49,7 +49,7 @@ export const REASON_COPY: Record<PointsReason, ReasonCopy> = {
   },
   referral: {
     label: "Referral bonus",
-    detail: "For bringing someone new to ShelfShare",
+    detail: "For bringing someone new to BookMates",
   },
   cancellation_fee: {
     label: "Cancellation fee",

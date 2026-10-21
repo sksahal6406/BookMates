@@ -11,7 +11,7 @@ import { randomUUID } from "crypto"
 import { HttpError } from "@/lib/api/http-error"
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-export const MAX_BOOK_PHOTOS = 8
+export const MAX_BOOK_PHOTOS = 5
 
 type ImageKind = "jpg" | "png" | "webp" | "gif"
 

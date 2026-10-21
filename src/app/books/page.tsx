@@ -5,7 +5,7 @@ export default function BooksPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <a href="/" className="font-display text-xl font-semibold text-foreground">
-              ShelfShare
+              BookMates
             </a>
             <nav className="flex items-center gap-4">
               <a href="/books" className="text-sm font-medium text-primary">Browse Books</a>

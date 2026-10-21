@@ -56,7 +56,7 @@ export const useAppStore = create<AppState>()(
       resetSearchFilters: () => set({ searchFilters: defaultFilters }),
     }),
     {
-      name: 'shelfshare-storage',
+      name: 'bookmates-storage',
       partialize: (state) => ({
         searchFilters: state.searchFilters,
         mapCenter: state.mapCenter,

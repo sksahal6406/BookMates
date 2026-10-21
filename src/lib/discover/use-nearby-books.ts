@@ -33,7 +33,7 @@ export function useNearbyBooks(
     // Keep the previous radius on screen while the new one loads, so the grid
     // doesn't flash empty when someone taps 3km → 5km.
     placeholderData: (previous) => previous,
-    queryFn: async (): Promise<NearbyBooksResponse> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<NearbyBooksResponse> => {
       const query = buildNearbyQuery({
         latitude: location!.latitude,
         longitude: location!.longitude,
@@ -41,7 +41,7 @@ export function useNearbyBooks(
         filters,
       })
 
-      const res = await fetch(`/api/books/nearby?${query}`, { credentials: 'include' })
+      const res = await fetch(`/api/books/nearby?${query}`, { credentials: 'include', signal })
       if (!res.ok) throw new Error('Could not load books near you')
       return res.json()
     },

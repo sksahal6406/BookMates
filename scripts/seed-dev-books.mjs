@@ -7,7 +7,7 @@
 //
 // Optional: SEED_LAT / SEED_LNG to centre it somewhere other than Ahmedabad.
 // Re-running replaces the books it created previously (owners are matched by
-// their @seed.shelfshare.local emails), so it is safe to run repeatedly.
+// their @seed.bookmates.local emails), so it is safe to run repeatedly.
 
 import pg from 'pg'
 import { PrismaClient } from '@prisma/client'
@@ -24,7 +24,7 @@ if (!connectionString) {
   process.exit(1)
 }
 
-const SEED_EMAIL_DOMAIN = 'seed.shelfshare.local'
+const SEED_EMAIL_DOMAIN = 'seed.bookmates.local'
 const CENTER = {
   latitude: Number(process.env.SEED_LAT ?? 23.0225),
   longitude: Number(process.env.SEED_LNG ?? 72.5714),

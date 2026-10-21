@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
 import { toPublicUser } from "@/lib/auth/serialize"
 import { updateLocationSchema } from "@/lib/discover/params"
+import { logEvent } from "@/lib/events/log"
 
 /**
  * Stores the user's own location so Discover works on the next visit without
@@ -27,6 +28,16 @@ export async function PATCH(request: NextRequest) {
         areaLabel: areaLabel ?? null,
         locationUpdatedAt: new Date(),
       },
+    })
+
+    // Never log the exact coordinates — only the coarse label the user
+    // already sees themselves (see src/lib/geo/fuzz.ts for why).
+    await logEvent(prisma, {
+      actorId: session.id,
+      entityType: "user",
+      entityId: session.id,
+      action: "profile.location_updated",
+      metadata: { areaLabel: areaLabel ?? null },
     })
 
     return NextResponse.json({ user: toPublicUser(profile) })

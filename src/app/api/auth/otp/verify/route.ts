@@ -9,6 +9,7 @@ import { setAuthCookies } from "@/lib/auth/cookies"
 import { toPublicUser } from "@/lib/auth/serialize"
 import { handleApiError } from "@/lib/api/http-error"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
 
 // PRD §5.4 — every new account starts with this many points. Kept in sync
 // with the password-signup route (src/app/api/auth/signup/route.ts).
@@ -35,6 +36,13 @@ export async function POST(request: NextRequest) {
 
     const valid = await verifyEmailOtp(email, purpose, code)
     if (!valid) {
+      await logEvent(prisma, {
+        actorId: null,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.otp_verify_failed",
+        metadata: { purpose, ip: clientIp(request) },
+      })
       return NextResponse.json({ error: "Invalid or expired code" }, { status: 400 })
     }
 
@@ -51,6 +59,13 @@ export async function POST(request: NextRequest) {
         await tx.pointsLedger.create({
           data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
         })
+        await logEvent(tx, {
+          actorId: created.id,
+          entityType: "user",
+          entityId: created.id,
+          action: "auth.signup",
+          metadata: { via: "otp", ip: clientIp(request) },
+        })
         return created
       })
     } else {
@@ -64,6 +79,16 @@ export async function POST(request: NextRequest) {
 
     const cookieStore = await cookies()
     setAuthCookies(cookieStore, { accessToken, refreshToken })
+
+    if (purpose === "login") {
+      await logEvent(prisma, {
+        actorId: profile.id,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.login_success",
+        metadata: { via: "otp", ip: clientIp(request) },
+      })
+    }
 
     return NextResponse.json({
       message: purpose === "register" ? "Account created successfully" : "Signed in successfully",

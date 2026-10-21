@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-ShelfShare — a peer-to-peer book borrowing platform (points-based deposits, no payments), currently in a pre-launch waitlist-validation phase ahead of the full MVP build. See `PRD.md` for product scope.
+BookMates — a peer-to-peer book borrowing platform (points-based deposits, no payments), currently in a pre-launch waitlist-validation phase ahead of the full MVP build. See `PRD.md` for product scope.
 
 ## Commands
 

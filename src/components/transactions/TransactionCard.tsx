@@ -60,7 +60,7 @@ export function TransactionCard({
             </span>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {role === 'borrower' ? 'From' : 'To'} {counterpart.name || 'A ShelfShare member'}
+            {role === 'borrower' ? 'From' : 'To'} {counterpart.name || 'A BookMates member'}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {transaction.depositPoints.toLocaleString('en-IN')} pts deposit

@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
-        <span className="font-display text-lg font-semibold">ShelfShare</span>
+        <span className="font-display text-lg font-semibold">BookMates</span>
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -48,22 +48,32 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </header>
 
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 border-r border-border shadow-xl">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-4 z-10 rounded-lg p-1 hover:bg-muted"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <Sidebar onNavigate={() => setOpen(false)} />
-          </div>
+      <div
+        className={`fixed inset-0 z-40 lg:hidden ${open ? '' : 'pointer-events-none'}`}
+        aria-hidden={!open}
+      >
+        <div
+          className={`absolute inset-0 bg-ink/40 transition-opacity duration-300 ease-in-out ${
+            open ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setOpen(false)}
+        />
+        <div
+          className={`absolute inset-y-0 left-0 w-64 border-r border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
+            open ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close menu"
+            className="absolute right-3 top-4 z-10 rounded-lg p-1 hover:bg-muted"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <Sidebar onNavigate={() => setOpen(false)} />
         </div>
-      )}
+      </div>
 
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
         {!profile.emailVerified && <VerifyEmailBanner />}

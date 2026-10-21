@@ -25,7 +25,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col bg-card">
       <div className="px-6 pt-6 pb-4">
         <Link href="/shelf" className="font-display text-xl font-semibold text-foreground">
-          ShelfShare
+          BookMates
         </Link>
       </div>
 

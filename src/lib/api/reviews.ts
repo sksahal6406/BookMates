@@ -7,6 +7,7 @@
 
 import { prisma } from "@/lib/prisma/client"
 import { HttpError } from "@/lib/api/http-error"
+import { logEvent } from "@/lib/events/log"
 import type { Prisma, Review } from "@prisma/client"
 
 export const REVIEW_HIDE_REPORT_THRESHOLD = 3
@@ -90,6 +91,13 @@ export async function createReview(
       },
     })
     await refreshBookRating(tx, transaction.bookId)
+    await logEvent(tx, {
+      actorId: callerId,
+      entityType: "review",
+      entityId: review.id,
+      action: "review.created",
+      metadata: { bookId: transaction.bookId, transactionId, rating: input.rating },
+    })
     return review
   })
 }
@@ -114,6 +122,13 @@ export async function replyToReview(reviewId: string, callerId: string, reply: s
     data: { ownerReply: reply, ownerReplyAt: new Date() },
   })
   if (claimed.count === 0) throw new HttpError("You've already replied to this review", 400)
+
+  await logEvent(prisma, {
+    actorId: callerId,
+    entityType: "review",
+    entityId: reviewId,
+    action: "review.replied",
+  })
 
   return prisma.review.findUniqueOrThrow({ where: { id: reviewId } })
 }
@@ -140,6 +155,14 @@ export async function reportReview(reviewId: string, callerId: string): Promise<
         data: { reportCount: { increment: 1 } },
       })
       await refreshBookRating(tx, review.bookId)
+      const hidden = bumped.reportCount >= REVIEW_HIDE_REPORT_THRESHOLD
+      await logEvent(tx, {
+        actorId: callerId,
+        entityType: "review",
+        entityId: reviewId,
+        action: hidden ? "review.hidden" : "review.reported",
+        metadata: { reportCount: bumped.reportCount },
+      })
       return bumped
     })
     return { hidden: updated.reportCount >= REVIEW_HIDE_REPORT_THRESHOLD }

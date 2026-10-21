@@ -111,7 +111,7 @@ export default function SignupPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Invalid or expired code')
 
-      addToast({ title: 'Account created!', description: 'Welcome to ShelfShare', variant: 'success' })
+      addToast({ title: 'Account created!', description: 'Welcome to BookMates', variant: 'success' })
       router.push('/shelf')
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Invalid or expired code'
@@ -127,7 +127,7 @@ export default function SignupPage() {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <Link href="/" className="font-display text-xl font-semibold text-foreground">
-            ShelfShare
+            BookMates
           </Link>
           <h2 className="font-display mt-6 text-3xl font-semibold text-foreground">Create your account</h2>
           <p className="mt-2 text-muted-foreground">Join Ahmedabad&apos;s book sharing community</p>

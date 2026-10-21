@@ -370,3 +370,36 @@ model ReviewReport {
   @@unique([reviewId, reporterId])
   @@map("review_reports")
 }
+
+// General-purpose audit trail — "what happened to this transaction/book/user,
+// and who did it" for support/dispute lookups. One row per notable action
+// across every domain, rather than a near-identical ledger per domain (see
+// PointsLedger, which stays separate since its rows carry a typed `amount`
+// and `reason` that drive balance math, not just a record of what happened).
+//
+// `entityId` is a plain string, not a relation — one row might point at a
+// Transaction, the next at a Book or a UserProfile, so there's no single
+// table to a foreign key against. `entityType` disambiguates which table it
+// refers to. This also means a row outlives its entity (e.g. a deleted book
+// keeps its trail), which is the point of an audit log.
+model EventLog {
+  id         String   @id @default(cuid())
+  // Who did it — null for system-triggered events (cron, token expiry).
+  actorId    String?  @map("actor_id")
+  // "transaction" | "book" | "review" | "user" | "handoff_code" | "auth"
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  // e.g. "transaction.approved", "book.deleted", "auth.login_failed" —
+  // namespaced by entityType so the same short verb (e.g. "created") can't
+  // collide across domains when queried on its own.
+  action     String
+  // Free-form context: old/new values, amounts, failure reasons. Never put
+  // secrets (passwords, tokens, raw handoff codes) in here — this table is
+  // read by support tooling, not treated as access-controlled as auth data.
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("event_logs")
+}

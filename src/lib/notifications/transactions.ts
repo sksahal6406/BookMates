@@ -11,7 +11,7 @@ export async function sendBorrowRequestedEmail(
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       ${borrowerName} would like to borrow <strong>${bookTitle}</strong>. Open Lending Requests in
-      ShelfShare to approve or decline.
+      BookMates to approve or decline.
     </p>`
   await sendEmail(ownerEmail, `${borrowerName} wants to borrow ${bookTitle}`, renderEmailLayout(body))
 }
@@ -107,7 +107,7 @@ export async function sendMeetupProposedEmail(
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       ${fromName} proposed meeting at <strong>${place}</strong> to hand off <strong>${bookTitle}</strong>.
-      Open ShelfShare to accept or counter.
+      Open BookMates to accept or counter.
     </p>`
   await sendEmail(toEmail, `Meetup proposed for ${bookTitle}`, renderEmailLayout(body))
 }
@@ -124,7 +124,7 @@ export async function sendMeetupRespondedEmail(
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       ${fromName} ${accepted ? "accepted" : "declined"} the proposed meetup for
-      <strong>${bookTitle}</strong>. ${accepted ? "You're all set." : "Open ShelfShare to propose another spot."}
+      <strong>${bookTitle}</strong>. ${accepted ? "You're all set." : "Open BookMates to propose another spot."}
     </p>`
   await sendEmail(
     toEmail,
@@ -146,7 +146,7 @@ export async function sendLoanCancelledEmail(
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       ${cancelledByName} cancelled the loan for <strong>${bookTitle}</strong> before it was handed over.
       ${reason ? `They left this note: “${reason}”.` : ''}
-      The borrower's deposit has been returned in full. Open ShelfShare if you'd like to see the details.
+      The borrower's deposit has been returned in full. Open BookMates if you'd like to see the details.
     </p>`
   await sendEmail(toEmail, `Loan cancelled: ${bookTitle}`, renderEmailLayout(body))
 }

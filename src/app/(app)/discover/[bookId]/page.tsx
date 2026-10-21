@@ -193,7 +193,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
                 </div>
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                    {book.owner.name ?? 'ShelfShare reader'}
+                    {book.owner.name ?? 'BookMates reader'}
                     {book.owner.isVerified && (
                       <ShieldCheck className="h-4 w-4 text-secondary" aria-label="Verified" />
                     )}

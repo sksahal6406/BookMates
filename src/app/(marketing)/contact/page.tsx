@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { ContactForm } from '@/components/contact/ContactForm'
 
 export const metadata: Metadata = {
-  title: 'Contact ShelfShare',
-  description: 'Get in touch with the ShelfShare team.',
+  title: 'Contact BookMates',
+  description: 'Get in touch with the BookMates team.',
 }
 
 const CONTACT_EMAIL = 'shubhampatel0513@gmail.com'

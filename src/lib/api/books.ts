@@ -2,8 +2,6 @@
 // Do not import this from client components; call it from route handlers
 // or server components instead.
 
-import { writeFile, mkdir } from "fs/promises"
-import { join } from "path"
 import { prisma } from "@/lib/prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
 import { boundingBox, distanceKm, type LatLng } from "@/lib/geo/distance"
@@ -14,7 +12,9 @@ import { HttpError } from "@/lib/api/http-error"
 import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
 import { assertEmailVerified } from "@/lib/auth/verification-gate"
 import { MAX_BOOK_PHOTOS, validateImageUpload } from "@/lib/uploads/image"
+import { storeImage } from "@/lib/uploads/storage"
 import { BORROWER_CANCEL_FEE_RATE, OWNER_CANCEL_PENALTY_POINTS } from "@/lib/transactions/constants"
+import { logEvent } from "@/lib/events/log"
 import type { Book, Transaction, BookCondition, PointsReason, Prisma, Review, UserProfile } from "@prisma/client"
 
 export type TransactionWithParties = Transaction & {
@@ -188,18 +188,37 @@ export async function createBook(
 ): Promise<Book> {
   const userId = await requireSessionUserId()
   await assertEmailVerified(userId)
-  return prisma.book.create({ data: { ...book, ownerId: userId } })
+  const created = await prisma.book.create({ data: { ...book, ownerId: userId } })
+  await logEvent(prisma, {
+    actorId: userId,
+    entityType: "book",
+    entityId: created.id,
+    action: "book.created",
+    metadata: { title: created.title, depositPoints: created.depositPoints },
+  })
+  return created
 }
 
 export async function updateBook(
   id: string,
   updates: Prisma.BookUncheckedUpdateInput
 ): Promise<Book> {
-  return prisma.book.update({ where: { id }, data: updates })
+  const userId = await requireSessionUserId()
+  const updated = await prisma.book.update({ where: { id }, data: updates })
+  await logEvent(prisma, {
+    actorId: userId,
+    entityType: "book",
+    entityId: id,
+    action: "book.updated",
+    metadata: JSON.parse(JSON.stringify(updates)),
+  })
+  return updated
 }
 
 export async function deleteBook(id: string): Promise<void> {
+  const userId = await requireSessionUserId()
   await prisma.book.delete({ where: { id } })
+  await logEvent(prisma, { actorId: userId, entityType: "book", entityId: id, action: "book.deleted" })
 }
 
 export async function getUserBooks(userId: string): Promise<Book[]> {
@@ -252,12 +271,24 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
       },
     })
 
+    await logEvent(tx, {
+      actorId: userId,
+      entityType: "transaction",
+      entityId: transaction.id,
+      action: "transaction.requested",
+      metadata: { bookId, depositPoints: book.depositPoints },
+    })
+
     return transaction
   })
 }
 
 /** Shared by decline/cancel: both end a pending request the same way — refund the held deposit. */
-async function cancelWithRefund(transactionId: string): Promise<Transaction> {
+async function cancelWithRefund(
+  transactionId: string,
+  callerId: string,
+  action: "transaction.declined" | "transaction.cancelled"
+): Promise<Transaction> {
   return prisma.$transaction(async (tx) => {
     const updated = await tx.transaction.update({
       where: { id: transactionId },
@@ -276,6 +307,13 @@ async function cancelWithRefund(transactionId: string): Promise<Transaction> {
         amount: updated.depositPoints,
         reason: "deposit_refund",
       },
+    })
+
+    await logEvent(tx, {
+      actorId: callerId,
+      entityType: "transaction",
+      entityId: updated.id,
+      action,
     })
 
     return updated
@@ -300,6 +338,13 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
     prisma.book.update({ where: { id: existing.bookId }, data: { status: "unavailable" } }),
   ])
 
+  await logEvent(prisma, {
+    actorId: callerId,
+    entityType: "transaction",
+    entityId: transaction.id,
+    action: "transaction.approved",
+  })
+
   return transaction
 }
 
@@ -311,7 +356,7 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
     throw new HttpError("This request can no longer be declined", 400)
   }
 
-  return cancelWithRefund(transactionId)
+  return cancelWithRefund(transactionId, callerId, "transaction.declined")
 }
 
 /**
@@ -340,7 +385,7 @@ export async function cancelBorrowRequest(
 
   if (existing.status === "requested") {
     if (!isBorrower) throw new HttpError("Decline the request instead of cancelling it", 400)
-    return cancelWithRefund(transactionId)
+    return cancelWithRefund(transactionId, callerId, "transaction.cancelled")
   }
   if (existing.status !== "approved") {
     throw new HttpError(
@@ -401,6 +446,14 @@ export async function cancelBorrowRequest(
       })
     }
 
+    await logEvent(tx, {
+      actorId: callerId,
+      entityType: "transaction",
+      entityId: transactionId,
+      action: "transaction.cancelled",
+      metadata: { reason, borrowerFee, ownerPenalty, cancelledByOwner: isOwner },
+    })
+
     return tx.transaction.findUniqueOrThrow({ where: { id: transactionId } })
   })
 }
@@ -436,7 +489,7 @@ export async function proposeMeetup(
     throw new HttpError("Waiting for the other side to respond to your proposal", 400)
   }
 
-  return prisma.transaction.update({
+  const updated = await prisma.transaction.update({
     where: { id: transactionId },
     data: {
       meetupPlace: input.place,
@@ -449,6 +502,16 @@ export async function proposeMeetup(
       meetupUpdatedAt: new Date(),
     },
   })
+
+  await logEvent(prisma, {
+    actorId: callerId,
+    entityType: "transaction",
+    entityId: transactionId,
+    action: "transaction.meetup_proposed",
+    metadata: { place: input.place },
+  })
+
+  return updated
 }
 
 export async function respondToMeetup(
@@ -468,13 +531,22 @@ export async function respondToMeetup(
     throw new HttpError("Wait for the other side to respond to your proposal", 400)
   }
 
-  return prisma.transaction.update({
+  const updated = await prisma.transaction.update({
     where: { id: transactionId },
     data: {
       meetupStatus: action === "accept" ? "accepted" : "declined",
       meetupUpdatedAt: new Date(),
     },
   })
+
+  await logEvent(prisma, {
+    actorId: callerId,
+    entityType: "transaction",
+    entityId: transactionId,
+    action: action === "accept" ? "transaction.meetup_accepted" : "transaction.meetup_declined",
+  })
+
+  return updated
 }
 
 // The `approved → borrowed → returned` transitions live in
@@ -501,24 +573,19 @@ export async function getTransactionById(id: string): Promise<TransactionWithPar
   })
 }
 
-const UPLOAD_DIR = join(process.cwd(), "public", "uploads", "books")
-
 export async function uploadBookPhotos(files: File[]): Promise<string[]> {
   await requireSessionUserId()
 
   if (files.length > MAX_BOOK_PHOTOS) {
     throw new HttpError(`You can upload at most ${MAX_BOOK_PHOTOS} photos`, 400)
   }
-  // Validate every file before writing any, so one bad photo doesn't leave
-  // the others orphaned on disk.
+  // Validate every file before storing any, so one bad photo doesn't leave
+  // the others orphaned in the bucket.
   const validated = await Promise.all(files.map(validateImageUpload))
-
-  await mkdir(UPLOAD_DIR, { recursive: true })
 
   const urls: string[] = []
   for (const { buffer, filename } of validated) {
-    await writeFile(join(UPLOAD_DIR, filename), buffer)
-    urls.push(`/uploads/books/${filename}`)
+    urls.push(await storeImage("books", filename, buffer))
   }
   return urls
 }

@@ -23,7 +23,7 @@ export function LocationGate({
         Where should we look?
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-        ShelfShare shows books from readers within walking or riding distance. We use your
+        BookMates shows books from readers within walking or riding distance. We use your
         location only to measure distance — we never show your exact spot to anyone else.
       </p>
 

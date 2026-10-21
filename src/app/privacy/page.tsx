@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — ShelfShare',
-  description: 'How ShelfShare collects, uses, and protects your information.',
+  title: 'Privacy Policy — BookMates',
+  description: 'How BookMates collects, uses, and protects your information.',
 }
 
 export default function PrivacyPage() {
@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <header className="border-b border-border/60 bg-background/80 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center">
           <Link href="/" className="font-display text-xl font-semibold text-foreground">
-            ShelfShare
+            BookMates
           </Link>
         </div>
       </header>
@@ -24,9 +24,9 @@ export default function PrivacyPage() {
         <div className="mt-10 space-y-10 text-foreground/90 leading-relaxed">
           <section>
             <p>
-              ShelfShare is currently a pre-launch, independent project — we are not yet a registered company.
+              BookMates is currently a pre-launch, independent project — we are not yet a registered company.
               This policy explains what information we collect, how we use it, and the choices you have,
-              for as long as ShelfShare remains in this stage and beyond.
+              for as long as BookMates remains in this stage and beyond.
             </p>
           </section>
 
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
             <p className="mt-3 font-medium text-foreground">
               Please don&apos;t share anything beyond that yourself. Don&apos;t give other members your
               financial details, government ID, exact home address, or other private information — on the
-              platform or when meeting in person. ShelfShare isn&apos;t responsible for information members
+              platform or when meeting in person. BookMates isn&apos;t responsible for information members
               choose to exchange with each other outside of what the platform requires, and always meet in a
               public location when handing off a book. See our{' '}
               <Link href="/terms" className="text-primary hover:text-accent font-medium">
@@ -109,7 +109,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-2xl font-semibold text-foreground">8. Third-party services</h2>
             <p className="mt-3">
-              We use third-party services to run ShelfShare, including email delivery (SMTP) to send
+              We use third-party services to run BookMates, including email delivery (SMTP) to send
               transactional emails, and hosting and analytics infrastructure (Vercel). These providers process
               data on our behalf and don&apos;t use it for their own purposes.
             </p>
@@ -118,7 +118,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-2xl font-semibold text-foreground">9. Children&apos;s privacy</h2>
             <p className="mt-3">
-              ShelfShare is not intended for use by anyone under 18, and we don&apos;t knowingly collect data
+              BookMates is not intended for use by anyone under 18, and we don&apos;t knowingly collect data
               from children.
             </p>
           </section>
@@ -126,7 +126,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-2xl font-semibold text-foreground">10. Changes to this policy</h2>
             <p className="mt-3">
-              We may update this policy as ShelfShare develops. We&apos;ll post the updated version here with
+              We may update this policy as BookMates develops. We&apos;ll post the updated version here with
               a new &ldquo;Last updated&rdquo; date.
             </p>
           </section>

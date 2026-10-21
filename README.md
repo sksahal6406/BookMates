@@ -1,4 +1,4 @@
-# ShelfShare
+# BookMates
 
 **Share stories, not shelves.**
 
@@ -107,7 +107,7 @@ docker compose up -d
 
 This gives you:
 
-- **Postgres 16** on `localhost:5432` (user/password/db all `shelfshare`)
+- **Postgres 16** on `localhost:5432` (user/password/db all `bookmates`)
 - **Mailpit** — an SMTP catcher on port `1025`, with a web inbox at **http://localhost:8025**. Every email the app sends locally lands there instead of a real address.
 
 ### 3. Configure environment
@@ -128,10 +128,10 @@ Then set these values:
 
 | Variable | Local value |
 |---|---|
-| `DATABASE_URL` / `DIRECT_URL` | `postgresql://shelfshare:shelfshare@localhost:5432/shelfshare?schema=public` |
+| `DATABASE_URL` / `DIRECT_URL` | `postgresql://bookmates:bookmates@localhost:5432/bookmates?schema=public` |
 | `AUTH_JWT_SECRET` | Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `localhost` / `1025` / `false` — leave `SMTP_USER` and `SMTP_PASS` blank for Mailpit |
-| `SMTP_FROM` | `ShelfShare <no-reply@shelfshare.local>` |
+| `SMTP_FROM` | `BookMates <no-reply@bookmates.local>` |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` |
 | `WAITLIST_ONLY_MODE` | **`false`** — see below, this one matters |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | Your Mapbox token |

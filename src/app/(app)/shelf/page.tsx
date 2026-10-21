@@ -28,12 +28,12 @@ export default function ShelfPage() {
         <p className="mt-2 text-muted-foreground">Here&apos;s what&apos;s happening on your shelf.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
         {stats.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="rounded-2xl border border-border bg-card p-5">
-            <Icon className="h-5 w-5 text-primary" aria-hidden />
-            <p className="mt-3 font-display text-3xl font-semibold">{value}</p>
-            <p className="text-sm text-muted-foreground">{label}</p>
+          <div key={label} className="rounded-2xl border border-border bg-card p-3 sm:p-5">
+            <Icon className="h-4 w-4 text-primary sm:h-5 sm:w-5" aria-hidden />
+            <p className="mt-2 font-display text-xl font-semibold sm:mt-3 sm:text-3xl">{value}</p>
+            <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
           </div>
         ))}
       </div>

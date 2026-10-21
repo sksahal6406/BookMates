@@ -14,6 +14,7 @@ import { randomInt } from "crypto"
 import { prisma } from "@/lib/prisma/client"
 import { sha256Hex } from "@/lib/auth/crypto"
 import { HttpError } from "@/lib/api/http-error"
+import { logEvent } from "@/lib/events/log"
 import {
   BONUS_PAIR_LIMIT,
   BONUS_PAIR_WINDOW_DAYS,
@@ -111,6 +112,15 @@ export async function createHandoffCode(
       data: { transactionId, kind, codeHash: sha256Hex(code), expiresAt },
     }),
   ])
+
+  // Never log the raw/hashed code itself — only that one was minted.
+  await logEvent(prisma, {
+    actorId: callerId,
+    entityType: "transaction",
+    entityId: transactionId,
+    action: "handoff.code_created",
+    metadata: { kind },
+  })
 
   return { code: formatHandoffCode(code), expiresAt }
 }
@@ -267,6 +277,13 @@ export async function redeemHandoffCode(
   if (record.codeHash !== sha256Hex(normalizeCode(rawCode))) {
     // Close enough under concurrency; the lock itself above is exact.
     const remaining = Math.max(0, HANDOFF_CODE_MAX_ATTEMPTS - (record.attempts + 1))
+    await logEvent(prisma, {
+      actorId: callerId,
+      entityType: "transaction",
+      entityId: transactionId,
+      action: "handoff.code_redeem_failed",
+      metadata: { kind, attemptsRemaining: remaining },
+    })
     throw new HttpError(
       remaining > 0
         ? `That code isn't right — ${remaining} ${remaining === 1 ? "try" : "tries"} left`
@@ -302,6 +319,13 @@ export async function redeemHandoffCode(
         throw new HttpError("This request is no longer awaiting pickup", 400)
       }
       await tx.book.update({ where: { id: transaction.bookId }, data: { status: "borrowed" } })
+
+      await logEvent(tx, {
+        actorId: callerId,
+        entityType: "transaction",
+        entityId: transactionId,
+        action: "transaction.picked_up",
+      })
 
       const updated = await tx.transaction.findUniqueOrThrow({ where: { id: transactionId } })
       return { transaction: updated, settlement: null }
@@ -387,6 +411,21 @@ export async function redeemHandoffCode(
       data: {
         pointsBalance: { increment: settlement.ownerBonus + settlement.penalty },
         totalLent: { increment: 1 },
+      },
+    })
+
+    await logEvent(tx, {
+      actorId: callerId,
+      entityType: "transaction",
+      entityId: transactionId,
+      action: "transaction.returned",
+      metadata: {
+        onTime: settlement.onTime,
+        lateDays: settlement.lateDays,
+        penalty: settlement.penalty,
+        borrowerBonus: settlement.borrowerBonus,
+        ownerBonus: settlement.ownerBonus,
+        bonusesCapped: settlement.bonusesCapped,
       },
     })
 

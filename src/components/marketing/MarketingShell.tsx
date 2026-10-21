@@ -1,31 +1,67 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Menu, X } from "lucide-react";
 
 export function MarketingShell({ children }: { children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-4 z-40 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-5xl mx-auto flex h-16 items-center justify-between rounded-full border border-border bg-card/90 backdrop-blur-md px-5 sm:px-6 shadow-lg shadow-ink/5">
-          <Link
-            href="/"
-            className="font-display text-xl font-semibold text-foreground"
-          >
-            ShelfShare
-          </Link>
-          <nav className="flex items-center gap-4">
+        <div className="max-w-5xl mx-auto rounded-3xl sm:rounded-full border border-border bg-card/90 backdrop-blur-md shadow-lg shadow-ink/5">
+          <div className="flex h-16 items-center justify-between px-5 sm:px-6">
             <Link
-              href="/contact"
-              className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              href="/"
+              className="font-display text-xl font-semibold text-foreground"
+              onClick={() => setMenuOpen(false)}
             >
-              Contact us
+              BookMates
             </Link>
-            <Link
-              href="/auth/signup"
-              className="rounded-full bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors"
+            <nav className="hidden sm:flex items-center gap-4">
+              <Link
+                href="/contact"
+                className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              >
+                Contact us
+              </Link>
+              <Link
+                href="/auth/signup"
+                className="rounded-full bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors"
+              >
+                Get Started
+              </Link>
+            </nav>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              className="sm:hidden inline-flex items-center justify-center rounded-full p-2 text-foreground hover:bg-muted transition-colors"
             >
-              Get Started
-            </Link>
-          </nav>
+              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
+
+          {menuOpen && (
+            <nav className="sm:hidden flex flex-col gap-2 px-5 pb-5 pt-1">
+              <Link
+                href="/contact"
+                onClick={() => setMenuOpen(false)}
+                className="w-full rounded-full px-4 py-2 text-center text-sm font-medium text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+              >
+                Contact us
+              </Link>
+              <Link
+                href="/auth/signup"
+                onClick={() => setMenuOpen(false)}
+                className="w-full rounded-full bg-secondary px-4 py-2 text-center text-sm font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors"
+              >
+                Get Started
+              </Link>
+            </nav>
+          )}
         </div>
       </header>
 
@@ -36,7 +72,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <div className="flex flex-col sm:flex-row gap-10 sm:gap-6 sm:justify-between">
             <div className="max-w-xs">
               <div className="font-display text-xl font-semibold text-secondary-foreground">
-                ShelfShare
+                BookMates
               </div>
               <p className="mt-3 text-sm leading-relaxed">
                 A peer-to-peer book borrowing community. Discover books from
@@ -87,7 +123,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
           <div className="mt-12 border-t border-secondary-foreground/15 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
             <p className="text-xs">No payments, just points. Community first.</p>
-            <p className="text-xs">&copy; 2026 ShelfShare. All rights reserved.</p>
+            <p className="text-xs">&copy; 2026 BookMates. All rights reserved.</p>
           </div>
         </div>
 
@@ -95,7 +131,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           aria-hidden="true"
           className="font-display select-none text-center text-secondary-foreground/10 font-semibold leading-none whitespace-nowrap text-[18vw] -mb-[3vw] sm:-mb-[2vw]"
         >
-          ShelfShare
+          BookMates
         </div>
       </footer>
     </div>

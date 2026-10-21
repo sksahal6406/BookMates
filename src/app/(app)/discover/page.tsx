@@ -214,7 +214,7 @@ export default function DiscoverPage() {
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
             {activeFilterCount > 0 || filters.q
               ? 'Try widening the radius or clearing a filter.'
-              : 'ShelfShare is young in your area. Widen the search, or list a book and get things started.'}
+              : 'BookMates is young in your area. Widen the search, or list a book and get things started.'}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">

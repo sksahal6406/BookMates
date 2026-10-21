@@ -5,11 +5,11 @@ import { FaqAccordion } from "@/components/marketing/FaqAccordion";
 import { Reveal } from "@/components/ui/Reveal";
 
 export const metadata: Metadata = {
-  title: "ShelfShare — Share stories, not shelves",
+  title: "BookMates — Share stories, not shelves",
   description:
-    "ShelfShare is Ahmedabad's peer-to-peer book borrowing platform. Discover books from readers nearby, borrow with refundable points instead of money, and build your reading community.",
+    "BookMates is Ahmedabad's peer-to-peer book borrowing platform. Discover books from readers nearby, borrow with refundable points instead of money, and build your reading community.",
   openGraph: {
-    title: "ShelfShare — Share stories, not shelves",
+    title: "BookMates — Share stories, not shelves",
     description:
       "Ahmedabad's peer-to-peer book borrowing platform. Find books near you, borrow with points.",
     type: "website",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary",
-    title: "ShelfShare — Share stories, not shelves",
+    title: "BookMates — Share stories, not shelves",
     description:
       "Ahmedabad's peer-to-peer book borrowing platform. Find books near you, borrow with points.",
   },
@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 
 const FAQS = [
   {
-    q: "What is ShelfShare?",
-    a: "ShelfShare is a peer-to-peer book borrowing platform. List books you own, discover books from readers near you, and borrow with refundable points instead of money.",
+    q: "What is BookMates?",
+    a: "BookMates is a peer-to-peer book borrowing platform. List books you own, discover books from readers near you, and borrow with refundable points instead of money.",
   },
   {
     q: "How do the points work — do I pay real money?",
@@ -38,23 +38,23 @@ const FAQS = [
   },
   {
     q: "Is it safe to meet other members?",
-    a: "Always meet in a public, well-lit location to hand off or pick up a book. ShelfShare doesn't run background checks on members or supervise meetups, so use the same judgment you'd use meeting anyone new.",
+    a: "Always meet in a public, well-lit location to hand off or pick up a book. BookMates doesn't run background checks on members or supervise meetups, so use the same judgment you'd use meeting anyone new.",
   },
   {
     q: "What if a book is lost, damaged, or someone doesn't show up?",
-    a: "ShelfShare isn't a party to any exchange between members — we don't mediate disputes, insure books, or guarantee outcomes. Treat every borrow with the care and trust you'd want in return.",
+    a: "BookMates isn't a party to any exchange between members — we don't mediate disputes, insure books, or guarantee outcomes. Treat every borrow with the care and trust you'd want in return.",
   },
   {
-    q: "Where is ShelfShare available?",
-    a: "ShelfShare is live in Ahmedabad now, with more cities planned as the community grows.",
+    q: "Where is BookMates available?",
+    a: "BookMates is live in Ahmedabad now, with more cities planned as the community grows.",
   },
   {
     q: "Is my personal data safe?",
     a: "We hash passwords, never share your email or exact address with other members, and only use your data to run the platform. See our Privacy Policy for details.",
   },
   {
-    q: "Is ShelfShare a registered company?",
-    a: "Not yet — ShelfShare is currently an independent, pre-launch project, not a registered company or legal entity. We'll update this as that changes.",
+    q: "Is BookMates a registered company?",
+    a: "Not yet — BookMates is currently an independent, pre-launch project, not a registered company or legal entity. We'll update this as that changes.",
   },
 ];
 
@@ -78,7 +78,7 @@ export default function Home() {
               <span className="italic text-primary">a second reader</span>
             </h1>
             <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-xl mx-auto lg:mx-0">
-              ShelfShare is a community-powered book borrowing platform.
+              BookMates is a community-powered book borrowing platform.
               Discover books from readers near you, borrow with refundable
               points instead of money, and turn your neighborhood into a reading
               circle you can trust.
@@ -94,7 +94,7 @@ export default function Home() {
 
             <div className="mt-9 flex items-center justify-center lg:justify-start gap-3">
               <p className="text-sm text-muted-foreground">
-                Be among the first readers building ShelfShare in Ahmedabad
+                Be among the first readers building BookMates in Ahmedabad
               </p>
             </div>
           </div>

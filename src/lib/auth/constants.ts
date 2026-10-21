@@ -1,5 +1,5 @@
-export const ACCESS_TOKEN_COOKIE = "shelfshare_access"
-export const REFRESH_TOKEN_COOKIE = "shelfshare_refresh"
+export const ACCESS_TOKEN_COOKIE = "bookmates_access"
+export const REFRESH_TOKEN_COOKIE = "bookmates_refresh"
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60 // 15 minutes
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60 // 30 days
