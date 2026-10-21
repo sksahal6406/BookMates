@@ -38,7 +38,7 @@ function StatCard({
 }) {
   return (
     <div
-      className={`rounded-2xl border p-5 ${
+      className={`rounded-2xl border p-3 sm:p-5 ${
         emphasis
           ? 'border-secondary bg-secondary text-secondary-foreground'
           : 'border-border bg-card text-foreground'
@@ -47,10 +47,12 @@ function StatCard({
       <p className={`text-xs font-medium ${emphasis ? 'opacity-80' : 'text-muted-foreground'}`}>
         {label}
       </p>
-      <p className="mt-1 font-display text-3xl font-semibold leading-tight">
+      <p className="mt-1 font-display text-xl font-semibold leading-tight sm:text-3xl">
         {value.toLocaleString('en-IN')}
       </p>
-      <p className={`mt-1 text-xs ${emphasis ? 'opacity-80' : 'text-muted-foreground'}`}>{hint}</p>
+      <p className={`mt-1 hidden text-xs sm:block ${emphasis ? 'opacity-80' : 'text-muted-foreground'}`}>
+        {hint}
+      </p>
     </div>
   )
 }
@@ -93,7 +95,7 @@ export default function PointsPage() {
       ) : (
         <>
           {summary ? (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
               <StatCard
                 label="Available"
                 value={summary.available}
@@ -112,7 +114,7 @@ export default function PointsPage() {
               />
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
               {Array.from({ length: 3 }, (_, i) => (
                 <div key={i} className="h-28 animate-pulse rounded-2xl bg-muted" />
               ))}
