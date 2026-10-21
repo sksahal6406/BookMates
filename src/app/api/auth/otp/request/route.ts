@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     const code = await createEmailOtp(email, purpose)
-    sendOtpEmail(email, code, purpose).catch((err) => console.error("Failed to send OTP email:", err))
+    await sendOtpEmail(email, code, purpose).catch((err) => console.error("Failed to send OTP email:", err))
 
     return NextResponse.json({ message: "A one-time code has been sent to your email." })
   } catch (error) {

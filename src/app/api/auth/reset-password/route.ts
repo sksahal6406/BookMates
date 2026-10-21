@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
         "password_reset",
         PASSWORD_RESET_TOKEN_TTL_SECONDS
       )
-      sendPasswordResetEmail(profile.email, token).catch((err) =>
+      await sendPasswordResetEmail(profile.email, token).catch((err) =>
         console.error("Failed to send password reset email:", err)
       )
       await logEvent(prisma, {

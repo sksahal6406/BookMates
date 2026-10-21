@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
       "email_verify",
       EMAIL_VERIFY_TOKEN_TTL_SECONDS
     )
-    sendVerificationEmail(profile.email, verifyToken).catch((err) =>
+    await sendVerificationEmail(profile.email, verifyToken).catch((err) =>
       console.error("Failed to send verification email:", err)
     )
 
