@@ -37,18 +37,14 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-primary">
-            <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-            ShelfShare
+          <Link href="/" className="font-display text-xl font-semibold text-foreground">
+            BookMates
           </Link>
-          <h2 className="mt-6 text-3xl font-bold text-neutral-900">{sent ? 'Check your email' : 'Forgot password?'}</h2>
-          <p className="mt-2 text-neutral-600">
+          <h2 className="font-display mt-6 text-3xl font-semibold text-foreground">{sent ? 'Check your email' : 'Forgot password?'}</h2>
+          <p className="mt-2 text-muted-foreground">
             {sent
               ? 'We\'ve sent password reset instructions to your email'
               : 'Enter your email and we\'ll send you a reset link'}
@@ -56,16 +52,16 @@ export default function ForgotPasswordPage() {
         </div>
 
         {!sent && (
-          <div className="bg-white py-8 px-6 shadow-sm rounded-xl border border-neutral-200">
+          <div className="bg-card py-8 px-6 rounded-3xl border border-border">
             <form onSubmit={handleSubmit} className="space-y-5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
                   {error}
                 </div>
               )}
 
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                <label htmlFor="email" className="block text-sm font-medium text-foreground mb-1.5">
                   Email address
                 </label>
                 <input
@@ -76,7 +72,7 @@ export default function ForgotPasswordPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground"
                   placeholder="you@example.com"
                   disabled={loading}
                 />
@@ -85,7 +81,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-accent focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-4 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/90 focus:ring-2 focus:ring-secondary focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
@@ -103,7 +99,7 @@ export default function ForgotPasswordPage() {
           </div>
         )}
 
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           Remember your password?{' '}
           <Link href="/auth/login" className="font-medium text-primary hover:text-accent">
             Sign in

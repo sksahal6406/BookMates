@@ -19,12 +19,12 @@ const lora = Lora({
 })
 
 export const metadata: Metadata = {
-  title: 'ShelfShare — Share stories, not shelves',
+  title: 'BookMates — Share stories, not shelves',
   description: 'Peer-to-peer book borrowing platform for Ahmedabad. Find books near you, borrow with points, build a reading community.',
   keywords: ['books', 'borrow', 'share', 'Ahmedabad', 'library', 'reading'],
-  authors: [{ name: 'ShelfShare' }],
+  authors: [{ name: 'BookMates' }],
   openGraph: {
-    title: 'ShelfShare — Share stories, not shelves',
+    title: 'BookMates — Share stories, not shelves',
     description: 'Find and borrow books from neighbors in Ahmedabad.',
     type: 'website',
     locale: 'en_IN',
@@ -40,7 +40,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${albertSans.variable} ${lora.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-neutral-50 text-neutral-900 font-sans">
+      <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
         <QueryProvider>
           <Providers>{children}</Providers>
         </QueryProvider>

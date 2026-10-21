@@ -36,10 +36,13 @@ yarn-error.log*
 
 # vercel
 .vercel
-
+/.agents
 # local file uploads
 /public/uploads
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local waitlist outreach (CSV contains personal emails; not for git)
+/outreach/
