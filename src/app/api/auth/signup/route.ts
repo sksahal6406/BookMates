@@ -9,6 +9,12 @@ import { setAuthCookies } from "@/lib/auth/cookies"
 import { sendVerificationEmail } from "@/lib/auth/mailer"
 import { toPublicUser } from "@/lib/auth/serialize"
 import { EMAIL_VERIFY_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
+
+// PRD §5.4 — every new account starts with this many points.
+const WELCOME_POINTS = 500
 
 const signupSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100),
@@ -18,8 +24,10 @@ const signupSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    await rateLimit("signup-ip", clientIp(request), 10, 60 * 60)
     const body = await request.json()
     const { name, email, password } = signupSchema.parse(body)
+    await rateLimit("signup-email", email.toLowerCase(), 3, 15 * 60)
 
     const existing = await prisma.userProfile.findUnique({ where: { email } })
     if (existing) {
@@ -27,8 +35,21 @@ export async function POST(request: NextRequest) {
     }
 
     const passwordHash = await hashPassword(password)
-    const profile = await prisma.userProfile.create({
-      data: { email, passwordHash, name, pointsBalance: 100 },
+    const profile = await prisma.$transaction(async (tx) => {
+      const created = await tx.userProfile.create({
+        data: { email, passwordHash, name, pointsBalance: WELCOME_POINTS },
+      })
+      await tx.pointsLedger.create({
+        data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
+      })
+      await logEvent(tx, {
+        actorId: created.id,
+        entityType: "user",
+        entityId: created.id,
+        action: "auth.signup",
+        metadata: { ip: clientIp(request) },
+      })
+      return created
     })
 
     const verifyToken = await createVerificationToken(
@@ -51,14 +72,6 @@ export async function POST(request: NextRequest) {
       user: toPublicUser(profile),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Signup error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Signup error")
   }
 }

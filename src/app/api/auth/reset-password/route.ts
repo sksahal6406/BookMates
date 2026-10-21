@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma/client"
 import { createVerificationToken } from "@/lib/auth/tokens"
 import { sendPasswordResetEmail } from "@/lib/auth/mailer"
 import { PASSWORD_RESET_TOKEN_TTL_SECONDS } from "@/lib/auth/constants"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
 
 const resetPasswordSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -11,8 +14,10 @@ const resetPasswordSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    await rateLimit("reset-ip", clientIp(request), 10, 60 * 60)
     const body = await request.json()
     const { email } = resetPasswordSchema.parse(body)
+    await rateLimit("reset-email", email.toLowerCase(), 3, 15 * 60)
 
     const profile = await prisma.userProfile.findUnique({ where: { email } })
 
@@ -27,20 +32,19 @@ export async function POST(request: NextRequest) {
       sendPasswordResetEmail(profile.email, token).catch((err) =>
         console.error("Failed to send password reset email:", err)
       )
+      await logEvent(prisma, {
+        actorId: profile.id,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.password_reset_requested",
+        metadata: { ip: clientIp(request) },
+      })
     }
 
     return NextResponse.json({
       message: "If an account exists for that email, a reset link has been sent.",
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Reset password error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Reset password error")
   }
 }

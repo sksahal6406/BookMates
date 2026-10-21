@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma/client"
 import { sendWaitlistConfirmationEmail, sendWaitlistSignupNotification } from "@/lib/auth/mailer"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
 
 const waitlistSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -13,6 +15,7 @@ const waitlistSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    await rateLimit("waitlist-ip", clientIp(request), 5, 60 * 60)
     const body = await request.json()
     const { email, name, city, source } = waitlistSchema.parse(body)
 
@@ -45,15 +48,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message: "You're on the waitlist!" })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("Waitlist signup error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "Waitlist signup error")
   }
 }
 

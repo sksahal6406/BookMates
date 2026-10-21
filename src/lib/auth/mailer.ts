@@ -9,9 +9,9 @@ const transport = nodemailer.createTransport({
     : undefined,
 })
 
-const FROM = process.env.SMTP_FROM ?? "ShelfShare <no-reply@shelfshare.local>"
+const FROM = process.env.SMTP_FROM ?? "BookMates <no-reply@bookmates.local>"
 
-async function sendEmail(to: string, subject: string, html: string) {
+export async function sendEmail(to: string, subject: string, html: string) {
   console.log(`[mailer] sending "${subject}" to ${to} via ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`)
   try {
     const info = await transport.sendMail({ from: FROM, to, subject, html })
@@ -26,17 +26,17 @@ const SANS_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica
 const SERIF_STACK = "Georgia,'Times New Roman',serif"
 
 /**
- * Wraps email body markup in the ShelfShare brand shell (matches the palette
+ * Wraps email body markup in the BookMates brand shell (matches the palette
  * and serif/sans pairing documented in src/app/globals.css). Inline styles
  * only — email clients don't load external stylesheets.
  */
-function renderEmailLayout(bodyHtml: string): string {
+export function renderEmailLayout(bodyHtml: string): string {
   return `
 <div style="background-color:#faf6ee;padding:40px 16px;font-family:${SANS_STACK};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;">
     <tr>
       <td align="center" style="padding-bottom:24px;">
-        <span style="font-family:${SERIF_STACK};font-size:22px;font-weight:700;color:#bc4a26;letter-spacing:-0.02em;">ShelfShare</span>
+        <span style="font-family:${SERIF_STACK};font-size:22px;font-weight:700;color:#bc4a26;letter-spacing:-0.02em;">BookMates</span>
       </td>
     </tr>
     <tr>
@@ -46,33 +46,120 @@ function renderEmailLayout(bodyHtml: string): string {
     </tr>
     <tr>
       <td align="center" style="padding-top:24px;">
-        <p style="margin:0;font-size:12px;color:#6b6154;">ShelfShare — no payments, just points, community first.</p>
+        <p style="margin:0;font-size:12px;color:#6b6154;">BookMates — no payments, just points, community first.</p>
       </td>
     </tr>
   </table>
 </div>`
 }
 
+/** A touch target that still renders as a plain underlined link if a client strips styles. */
+function renderButton(label: string, url: string): string {
+  return `
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+      <tr>
+        <td style="border-radius:9999px;background-color:#bc4a26;">
+          <a href="${url}" style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">
+            ${label}
+          </a>
+        </td>
+      </tr>
+    </table>`
+}
+
+function renderIconCircle(): string {
+  return `
+    <div style="width:48px;height:48px;border-radius:9999px;background-color:#2f4a3c;line-height:48px;text-align:center;">
+      <span style="color:#f6efe1;font-size:20px;">&#10003;</span>
+    </div>`
+}
+
 export async function sendVerificationEmail(email: string, token: string) {
   const url = `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/verify-email?token=${token}`
-  await sendEmail(
-    email,
-    "Verify your ShelfShare email",
-    `<p>Welcome to ShelfShare! Please verify your email address:</p>
-     <p><a href="${url}">${url}</a></p>
-     <p>This link expires in 24 hours.</p>`
-  )
+
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">${renderIconCircle()}</td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            Verify your email
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:16px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            Welcome to BookMates! Confirm your email address to start borrowing and lending.
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding-top:24px;">${renderButton("Verify email", url)}</td>
+      </tr>
+      <tr>
+        <td style="padding-top:20px;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#6b6154;text-align:center;word-break:break-all;">
+            Or paste this link into your browser:<br/><a href="${url}" style="color:#6b6154;">${url}</a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:20px;">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#6b6154;text-align:center;">
+            This link expires in 24 hours.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, "Verify your BookMates email", renderEmailLayout(body))
 }
 
 export async function sendPasswordResetEmail(email: string, token: string) {
   const url = `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password?token=${token}`
-  await sendEmail(
-    email,
-    "Reset your ShelfShare password",
-    `<p>We received a request to reset your ShelfShare password.</p>
-     <p><a href="${url}">${url}</a></p>
-     <p>If you didn't request this, you can safely ignore this email. This link expires in 1 hour.</p>`
-  )
+
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">${renderIconCircle()}</td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            Reset your password
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:16px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            We received a request to reset your BookMates password.
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding-top:24px;">${renderButton("Reset password", url)}</td>
+      </tr>
+      <tr>
+        <td style="padding-top:20px;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#6b6154;text-align:center;word-break:break-all;">
+            Or paste this link into your browser:<br/><a href="${url}" style="color:#6b6154;">${url}</a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:20px;">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#6b6154;text-align:center;">
+            If you didn't request this, you can safely ignore this email. This link expires in 1 hour.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, "Reset your BookMates password", renderEmailLayout(body))
 }
 
 export async function sendWaitlistConfirmationEmail(email: string, name: string | null) {
@@ -95,7 +182,7 @@ export async function sendWaitlistConfirmationEmail(email: string, name: string 
       <tr>
         <td style="padding-top:16px;">
           <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
-            Thanks for joining the ShelfShare waitlist — a peer-to-peer book borrowing community.
+            Thanks for joining the BookMates waitlist — a peer-to-peer book borrowing community.
             Share your shelf, borrow nearby, no payments, just points.
           </p>
           <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
@@ -105,7 +192,7 @@ export async function sendWaitlistConfirmationEmail(email: string, name: string 
       </tr>
     </table>`
 
-  await sendEmail(email, "You're on the ShelfShare waitlist", renderEmailLayout(body))
+  await sendEmail(email, "You're on the BookMates waitlist", renderEmailLayout(body))
 }
 
 const WAITLIST_NOTIFY_EMAIL = "sanket13052004@gmail.com"
@@ -125,24 +212,106 @@ export async function sendWaitlistSignupNotification(
     <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
       Someone joined the waitlist
     </h1>
-    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">A new signup came in for ShelfShare.</p>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">A new signup came in for BookMates.</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       ${row("Name", name ?? "—")}
       ${row("Email", email)}
       ${row("City", city ?? "—")}
     </table>`
 
-  await sendEmail(WAITLIST_NOTIFY_EMAIL, "New ShelfShare waitlist signup", renderEmailLayout(body))
+  await sendEmail(WAITLIST_NOTIFY_EMAIL, "New BookMates waitlist signup", renderEmailLayout(body))
+}
+
+const CONTACT_NOTIFY_EMAIL = "shubhampatel0513@gmail.com"
+
+export async function sendContactFormNotification(
+  name: string,
+  email: string,
+  message: string,
+  phone: string | null = null
+) {
+  const row = (label: string, value: string) => `
+    <tr>
+      <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;vertical-align:top;">${label}</td>
+      <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${value}</td>
+    </tr>`
+
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
+      New contact form submission
+    </h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">Someone reached out through the BookMates contact form.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${row("Name", name)}
+      ${row("Email", email)}
+      ${phone ? row("Phone", phone) : ""}
+      ${row("Message", message.replace(/\n/g, "<br/>"))}
+    </table>`
+
+  await sendEmail(CONTACT_NOTIFY_EMAIL, `BookMates contact form: ${name}`, renderEmailLayout(body))
+}
+
+export async function sendContactConfirmationEmail(email: string, name: string) {
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">
+          <div style="width:48px;height:48px;border-radius:9999px;background-color:#2f4a3c;line-height:48px;text-align:center;">
+            <span style="color:#f6efe1;font-size:20px;">&#10003;</span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            Thanks for reaching out, ${name}!
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:16px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;text-align:center;">
+            We&rsquo;ve received your message and will get back to you as soon as we can.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, "We got your message — BookMates", renderEmailLayout(body))
 }
 
 export async function sendOtpEmail(email: string, code: string, purpose: "register" | "login") {
   const subject =
-    purpose === "register" ? "Your ShelfShare verification code" : "Your ShelfShare sign-in code"
-  await sendEmail(
-    email,
-    subject,
-    `<p>Your one-time code is:</p>
-     <p style="font-size:28px;font-weight:bold;letter-spacing:6px;">${code}</p>
-     <p>This code expires in 10 minutes and can only be used once. If you didn't request this, you can ignore this email.</p>`
-  )
+    purpose === "register" ? "Your BookMates verification code" : "Your BookMates sign-in code"
+  const heading = purpose === "register" ? "Your verification code" : "Your sign-in code"
+
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding-bottom:20px;">${renderIconCircle()}</td>
+      </tr>
+      <tr>
+        <td align="center">
+          <h1 style="margin:0;font-family:${SERIF_STACK};font-size:24px;font-weight:700;color:#201c16;letter-spacing:-0.02em;">
+            ${heading}
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding-top:24px;">
+          <span style="display:inline-block;padding:12px 28px;border-radius:14px;background-color:#faf6ee;border:1px solid #e6dac4;font-family:${SERIF_STACK};font-size:30px;font-weight:700;letter-spacing:8px;color:#201c16;">
+            ${code}
+          </span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding-top:24px;">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#6b6154;text-align:center;">
+            This code expires in 10 minutes and can only be used once. If you didn't request this, you can ignore this email.
+          </p>
+        </td>
+      </tr>
+    </table>`
+
+  await sendEmail(email, subject, renderEmailLayout(body))
 }

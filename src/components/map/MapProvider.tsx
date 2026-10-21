@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
@@ -15,11 +15,16 @@ interface MapContextValue {
 const MapContext = createContext<MapContextValue | null>(null)
 
 export function MapProvider({ children }: { children: ReactNode }) {
+  // The instance is mirrored into state as well as a ref: the ref is what
+  // `flyTo` reads (stable across renders), while the state is what the context
+  // value exposes — reading a ref during render isn't allowed.
+  const [map, setMapState] = useState<mapboxgl.Map | null>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const setMap = (map: mapboxgl.Map | null) => {
-    mapRef.current = map
+  const setMap = (next: mapboxgl.Map | null) => {
+    mapRef.current = next
+    setMapState(next)
   }
 
   const flyTo = (center: [number, number], zoom = 13) => {
@@ -47,12 +52,12 @@ export function MapProvider({ children }: { children: ReactNode }) {
 
     return () => {
       map.remove()
-      mapRef.current = null
+      setMap(null)
     }
   }, [])
 
   return (
-    <MapContext.Provider value={{ map: mapRef.current, setMap, flyTo }}>
+    <MapContext.Provider value={{ map, setMap, flyTo }}>
       <div ref={containerRef} className="w-full h-full" />
       {children}
     </MapContext.Provider>

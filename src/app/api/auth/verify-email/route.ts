@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma/client"
 import { consumeVerificationToken } from "@/lib/auth/tokens"
+import { logEvent } from "@/lib/events/log"
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token")
@@ -20,5 +21,12 @@ export async function GET(request: NextRequest) {
     data: { emailVerified: true },
   })
 
-  return NextResponse.redirect(`${appUrl}/dashboard?verified=true`)
+  await logEvent(prisma, {
+    actorId: consumed.userId,
+    entityType: "user",
+    entityId: consumed.userId,
+    action: "auth.email_verified",
+  })
+
+  return NextResponse.redirect(`${appUrl}/shelf?verified=true`)
 }

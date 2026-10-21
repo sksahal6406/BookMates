@@ -4,12 +4,8 @@ export default function BooksPage() {
       <header className="border-b border-neutral-200 bg-white sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
-            <a href="/" className="flex items-center gap-2 text-xl font-bold text-primary">
-              <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-              </svg>
-              ShelfShare
+            <a href="/" className="font-display text-xl font-semibold text-foreground">
+              BookMates
             </a>
             <nav className="flex items-center gap-4">
               <a href="/books" className="text-sm font-medium text-primary">Browse Books</a>

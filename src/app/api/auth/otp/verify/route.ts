@@ -7,6 +7,13 @@ import { signAccessToken } from "@/lib/auth/jwt"
 import { issueRefreshToken } from "@/lib/auth/tokens"
 import { setAuthCookies } from "@/lib/auth/cookies"
 import { toPublicUser } from "@/lib/auth/serialize"
+import { handleApiError } from "@/lib/api/http-error"
+import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { logEvent } from "@/lib/events/log"
+
+// PRD §5.4 — every new account starts with this many points. Kept in sync
+// with the password-signup route (src/app/api/auth/signup/route.ts).
+const WELCOME_POINTS = 500
 
 const otpVerifySchema = z
   .object({
@@ -22,11 +29,20 @@ const otpVerifySchema = z
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-code guess limits live in verifyEmailOtp; this is the per-caller one.
+    await rateLimit("otp-verify-ip", clientIp(request), 20, 15 * 60)
     const body = await request.json()
     const { email, code, purpose, name } = otpVerifySchema.parse(body)
 
     const valid = await verifyEmailOtp(email, purpose, code)
     if (!valid) {
+      await logEvent(prisma, {
+        actorId: null,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.otp_verify_failed",
+        metadata: { purpose, ip: clientIp(request) },
+      })
       return NextResponse.json({ error: "Invalid or expired code" }, { status: 400 })
     }
 
@@ -36,8 +52,21 @@ export async function POST(request: NextRequest) {
       if (profile) {
         return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 })
       }
-      profile = await prisma.userProfile.create({
-        data: { email, name, emailVerified: true, pointsBalance: 100 },
+      profile = await prisma.$transaction(async (tx) => {
+        const created = await tx.userProfile.create({
+          data: { email, name, emailVerified: true, pointsBalance: WELCOME_POINTS },
+        })
+        await tx.pointsLedger.create({
+          data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },
+        })
+        await logEvent(tx, {
+          actorId: created.id,
+          entityType: "user",
+          entityId: created.id,
+          action: "auth.signup",
+          metadata: { via: "otp", ip: clientIp(request) },
+        })
+        return created
       })
     } else {
       if (!profile) {
@@ -51,19 +80,21 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies()
     setAuthCookies(cookieStore, { accessToken, refreshToken })
 
+    if (purpose === "login") {
+      await logEvent(prisma, {
+        actorId: profile.id,
+        entityType: "auth",
+        entityId: email.toLowerCase(),
+        action: "auth.login_success",
+        metadata: { via: "otp", ip: clientIp(request) },
+      })
+    }
+
     return NextResponse.json({
       message: purpose === "register" ? "Account created successfully" : "Signed in successfully",
       user: toPublicUser(profile),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation failed", details: error.flatten().fieldErrors },
-        { status: 400 }
-      )
-    }
-
-    console.error("OTP verify error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleApiError(error, "OTP verify error")
   }
 }
