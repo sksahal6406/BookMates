@@ -3,7 +3,8 @@ import { z } from "zod"
 import { getSessionUser } from "@/lib/auth/session"
 import { getBookById, getNearbyBookById, updateBook, deleteBook, uploadBookPhotos } from "@/lib/api/books"
 import { bookFieldsSchema } from "@/lib/books/schema"
-import { handleApiError } from "@/lib/api/http-error"
+import { handleApiError, HttpError } from "@/lib/api/http-error"
+import { MAX_BOOK_PHOTOS } from "@/lib/uploads/constants"
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -90,6 +91,11 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/books/
     const newPhotoFiles = formData
       .getAll("photos")
       .filter((entry): entry is File => entry instanceof File && entry.size > 0)
+
+    if (keptPhotos.length + newPhotoFiles.length > MAX_BOOK_PHOTOS) {
+      throw new HttpError(`You can have at most ${MAX_BOOK_PHOTOS} photos on a book`, 400)
+    }
+
     const newPhotos = newPhotoFiles.length > 0 ? await uploadBookPhotos(newPhotoFiles) : []
 
     const book = await updateBook(bookId, { ...parsed, photos: [...keptPhotos, ...newPhotos] })

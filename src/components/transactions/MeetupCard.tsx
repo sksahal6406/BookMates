@@ -232,13 +232,17 @@ export function MeetupCard({
       {showPicker && (
         <ManualLocationPicker
           initial={location}
-          onConfirm={(next) => {
+          onConfirm={(next, label) => {
             setLocation(next)
             setShowPicker(false)
+            if (label) {
+              setPlace((current) => current || label)
+              return
+            }
             setResolvingPlace(true)
             reverseGeocode(next)
-              .then((label) => {
-                if (label) setPlace((current) => current || label)
+              .then((resolved) => {
+                if (resolved) setPlace((current) => current || resolved)
               })
               .finally(() => setResolvingPlace(false))
           }}

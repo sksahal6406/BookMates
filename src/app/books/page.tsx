@@ -1,16 +1,18 @@
+import Link from "next/link"
+
 export default function BooksPage() {
   return (
     <div className="min-h-screen bg-neutral-50">
       <header className="border-b border-neutral-200 bg-white sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
-            <a href="/" className="font-display text-xl font-semibold text-foreground">
+            <Link href="/" className="font-display text-xl font-semibold text-foreground">
               BookMates
-            </a>
+            </Link>
             <nav className="flex items-center gap-4">
-              <a href="/books" className="text-sm font-medium text-primary">Browse Books</a>
-              <a href="/auth/login" className="text-sm font-medium text-neutral-700 hover:text-primary">Sign In</a>
-              <a href="/auth/signup" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent">Get Started</a>
+              <Link href="/books" className="text-sm font-medium text-primary">Browse Books</Link>
+              <Link href="/auth/login" className="text-sm font-medium text-neutral-700 hover:text-primary">Sign In</Link>
+              <Link href="/auth/signup" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent">Get Started</Link>
             </nav>
           </div>
         </div>
@@ -67,9 +69,9 @@ export default function BooksPage() {
                 <h1 className="text-2xl font-bold text-neutral-900">Books Near You</h1>
                 <p className="text-neutral-600">Showing books within 3km of Ahmedabad</p>
               </div>
-              <a href="/books/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent transition-colors">
+              <Link href="/books/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-accent transition-colors">
                 + List a Book
-              </a>
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
