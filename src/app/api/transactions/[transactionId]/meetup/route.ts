@@ -25,7 +25,7 @@ export async function POST(
       const isOwner = session.id === transaction.ownerId
       const proposer = isOwner ? transaction.owner : transaction.borrower
       const recipient = isOwner ? transaction.borrower : transaction.owner
-      sendMeetupProposedEmail(
+      await sendMeetupProposedEmail(
         recipient.email,
         transaction.book.title,
         proposer.name ?? proposer.email,

@@ -48,7 +48,7 @@ export async function POST(
               borrowerName,
               settlement
             )
-      notify.catch((err) => console.error("Failed to send handoff email:", err))
+      await notify.catch((err) => console.error("Failed to send handoff email:", err))
     }
 
     return NextResponse.json({

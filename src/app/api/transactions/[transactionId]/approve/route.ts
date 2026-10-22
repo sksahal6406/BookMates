@@ -20,7 +20,7 @@ export async function POST(
     const transaction = await getTransactionById(transactionId)
 
     if (transaction) {
-      sendBorrowApprovedEmail(transaction.borrower.email, transaction.book.title).catch((err) =>
+      await sendBorrowApprovedEmail(transaction.borrower.email, transaction.book.title).catch((err) =>
         console.error("Failed to send borrow approved email:", err)
       )
     }

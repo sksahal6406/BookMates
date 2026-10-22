@@ -27,7 +27,7 @@ export async function POST(
       const isOwner = session.id === transaction.ownerId
       const canceller = isOwner ? transaction.owner : transaction.borrower
       const other = isOwner ? transaction.borrower : transaction.owner
-      sendLoanCancelledEmail(
+      await sendLoanCancelledEmail(
         other.email,
         transaction.book.title,
         canceller.name ?? canceller.email,
