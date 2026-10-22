@@ -9,7 +9,7 @@ export function Toaster() {
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-80 md:w-96">
-      {toasts.map(({ id, title, description, variant, open, onOpenChange }) => (
+      {toasts.map(({ id, title, description, variant, onOpenChange }) => (
         <div
           key={id}
           className={cn(

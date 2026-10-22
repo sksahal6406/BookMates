@@ -63,8 +63,8 @@ export default function DiscoverPage() {
 
         {showPicker && (
           <ManualLocationPicker
-            onConfirm={(next) => {
-              setManualLocation(next)
+            onConfirm={(next, label) => {
+              setManualLocation(next, label)
               setShowPicker(false)
             }}
             onCancel={() => setShowPicker(false)}
@@ -259,8 +259,8 @@ export default function DiscoverPage() {
       {showPicker && (
         <ManualLocationPicker
           initial={location}
-          onConfirm={(next) => {
-            setManualLocation(next)
+          onConfirm={(next, label) => {
+            setManualLocation(next, label)
             setShowPicker(false)
           }}
           onCancel={() => setShowPicker(false)}

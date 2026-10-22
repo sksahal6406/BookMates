@@ -250,8 +250,8 @@ export default function ProfilePage() {
               ? { latitude: profile.latitude, longitude: profile.longitude }
               : null
           }
-          onConfirm={(next) => {
-            setManualLocation(next)
+          onConfirm={(next, label) => {
+            setManualLocation(next, label)
             setShowPicker(false)
           }}
           onCancel={() => setShowPicker(false)}
