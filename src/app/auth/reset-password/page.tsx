@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import { Suspense } from 'react'
+import { PasswordInput } from '@/components/ui/PasswordInput'
 
 function ResetPasswordContent() {
   const router = useRouter()
@@ -84,10 +85,9 @@ function ResetPasswordContent() {
                 <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
                   New password
                 </label>
-                <input
+                <PasswordInput
                   id="password"
                   name="password"
-                  type="password"
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -104,10 +104,9 @@ function ResetPasswordContent() {
                 <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1.5">
                   Confirm new password
                 </label>
-                <input
+                <PasswordInput
                   id="confirmPassword"
                   name="confirmPassword"
-                  type="password"
                   autoComplete="new-password"
                   required
                   value={confirmPassword}

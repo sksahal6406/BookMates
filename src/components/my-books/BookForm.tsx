@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import type { Book, BookCondition } from '@prisma/client'
 import { CONDITION_LABELS } from '@/lib/discover/types'
 import { GENRE_OPTIONS, LANGUAGE_OPTIONS } from '@/lib/discover/options'
 import { MAX_DEPOSIT_POINTS, MIN_DEPOSIT_POINTS } from '@/lib/points/rules'
+import { MAX_BOOK_PHOTOS } from '@/lib/uploads/constants'
 import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
+import { reverseGeocode } from '@/lib/geo/reverse-geocode'
 import type { LatLng } from '@/lib/geo/distance'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -53,6 +55,8 @@ export function BookForm({
   const [condition, setCondition] = useState<BookCondition>(initial?.condition ?? 'good')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [depositPoints, setDepositPoints] = useState(String(initial?.depositPoints ?? MIN_DEPOSIT_POINTS))
+  const [depositError, setDepositError] = useState<string | null>(null)
+  const depositOverflowedRef = useRef(false)
   const [maxBorrowDays, setMaxBorrowDays] = useState(String(initial?.maxBorrowDays ?? 14))
   const [availability, setAvailability] = useState<Availability>(
     isAvailability(initial?.availability) ? initial.availability : { type: 'always' }
@@ -63,8 +67,52 @@ export function BookForm({
     initial ? { latitude: initial.latitude, longitude: initial.longitude } : null
   )
   const [areaLabel, setAreaLabel] = useState(initial?.areaLabel ?? '')
+  const [resolvingPlace, setResolvingPlace] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
   const [showPicker, setShowPicker] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  function handleDepositChange(raw: string) {
+    if (raw === '') {
+      depositOverflowedRef.current = false
+      setDepositPoints('')
+      return
+    }
+
+    const num = Number(raw)
+    if (Number.isNaN(num)) return
+
+    if (num > MAX_DEPOSIT_POINTS) {
+      depositOverflowedRef.current = true
+      setDepositPoints(String(MAX_DEPOSIT_POINTS))
+      return
+    }
+
+    depositOverflowedRef.current = false
+    setDepositPoints(raw)
+  }
+
+  function handleDepositBlur() {
+    setDepositError(
+      depositOverflowedRef.current ? `Deposit cannot exceed ${MAX_DEPOSIT_POINTS} points.` : null
+    )
+  }
+
+  function handlePhotosPicked(files: File[]) {
+    const remaining = MAX_BOOK_PHOTOS - existingPhotos.length - newPhotos.length
+    if (remaining <= 0) {
+      setPhotoError(`You can only have up to ${MAX_BOOK_PHOTOS} photos. Remove one to add another.`)
+      return
+    }
+
+    const accepted = files.slice(0, remaining)
+    setNewPhotos((current) => [...current, ...accepted])
+    setPhotoError(
+      files.length > accepted.length
+        ? `Only added ${accepted.length} of ${files.length} photos — up to ${MAX_BOOK_PHOTOS} photos total.`
+        : null
+    )
+  }
 
   function toggleGenre(value: string) {
     setGenre((current) =>
@@ -215,9 +263,11 @@ export function BookForm({
             inputMode="numeric"
             className={inputClass}
             value={depositPoints}
-            onChange={(e) => setDepositPoints(e.target.value)}
+            onChange={(e) => handleDepositChange(e.target.value)}
+            onBlur={handleDepositBlur}
             required
           />
+          {depositError && <p className="mt-1 text-xs text-accent">{depositError}</p>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-muted-foreground">Max borrow days</span>
@@ -294,7 +344,9 @@ export function BookForm({
       </div>
 
       <div>
-        <span className="mb-2 block text-xs font-medium text-muted-foreground">Photos</span>
+        <span className="mb-2 block text-xs font-medium text-muted-foreground">
+          Photos ({existingPhotos.length + newPhotos.length}/{MAX_BOOK_PHOTOS})
+        </span>
         <div className="flex flex-wrap gap-3">
           {existingPhotos.map((url) => (
             <div key={url} className="relative h-20 w-20 overflow-hidden rounded-lg border border-border">
@@ -324,28 +376,33 @@ export function BookForm({
               </button>
             </div>
           ))}
-          <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-primary hover:text-primary">
-            Add
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                const files = Array.from(e.target.files ?? [])
-                setNewPhotos((current) => [...current, ...files])
-                e.target.value = ''
-              }}
-            />
-          </label>
+          {existingPhotos.length + newPhotos.length < MAX_BOOK_PHOTOS && (
+            <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-primary hover:text-primary">
+              Add
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  handlePhotosPicked(Array.from(e.target.files ?? []))
+                  e.target.value = ''
+                }}
+              />
+            </label>
+          )}
         </div>
+        {photoError && <p className="mt-2 text-xs text-accent">{photoError}</p>}
       </div>
 
       <div>
         <span className="mb-2 block text-xs font-medium text-muted-foreground">Location</span>
         {location ? (
           <p className="text-sm text-foreground">
-            {areaLabel || `${location.latitude.toFixed(3)}, ${location.longitude.toFixed(3)}`}{' '}
+            {areaLabel ||
+              (resolvingPlace
+                ? 'Resolving address…'
+                : `${location.latitude.toFixed(3)}, ${location.longitude.toFixed(3)}`)}{' '}
             <button
               type="button"
               onClick={() => setShowPicker(true)}
@@ -378,10 +435,20 @@ export function BookForm({
       {showPicker && (
         <ManualLocationPicker
           initial={location}
-          onConfirm={(next) => {
+          onConfirm={(next, label) => {
             setLocation(next)
-            setAreaLabel('')
             setShowPicker(false)
+            if (label) {
+              setAreaLabel(label)
+              return
+            }
+            setAreaLabel('')
+            setResolvingPlace(true)
+            reverseGeocode(next)
+              .then((resolved) => {
+                if (resolved) setAreaLabel(resolved)
+              })
+              .finally(() => setResolvingPlace(false))
           }}
           onCancel={() => setShowPicker(false)}
         />

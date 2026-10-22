@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
+import { PasswordInput } from '@/components/ui/PasswordInput'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -217,10 +218,9 @@ export default function SignupPage() {
                 <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
                   Password
                 </label>
-                <input
+                <PasswordInput
                   id="password"
                   name="password"
-                  type="password"
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -237,10 +237,9 @@ export default function SignupPage() {
                 <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1.5">
                   Confirm password
                 </label>
-                <input
+                <PasswordInput
                   id="confirmPassword"
                   name="confirmPassword"
-                  type="password"
                   autoComplete="new-password"
                   required
                   value={confirmPassword}

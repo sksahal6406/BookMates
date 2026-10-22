@@ -7,6 +7,7 @@ import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
 import { Suspense } from 'react'
 import { useSession } from '@/components/auth/SessionProvider'
+import { PasswordInput } from '@/components/ui/PasswordInput'
 
 function LoginContent() {
   const router = useRouter()
@@ -187,10 +188,9 @@ function LoginContent() {
                 <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
                   Password
                 </label>
-                <input
+                <PasswordInput
                   id="password"
                   name="password"
-                  type="password"
                   autoComplete="current-password"
                   required
                   value={password}
