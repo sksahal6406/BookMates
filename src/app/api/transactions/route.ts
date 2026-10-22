@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const transaction = await getTransactionById(created.id)
 
     if (transaction) {
-      sendBorrowRequestedEmail(
+      await sendBorrowRequestedEmail(
         transaction.owner.email,
         transaction.book.title,
         transaction.borrower.name ?? transaction.borrower.email

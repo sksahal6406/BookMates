@@ -6,12 +6,14 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
 import { Suspense } from 'react'
+import { useSession } from '@/components/auth/SessionProvider'
 
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectTo = searchParams.get('redirectTo') || '/shelf'
   const { addToast } = useToast()
+  const { refreshProfile } = useSession()
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
   const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request')
@@ -44,6 +46,7 @@ function LoginContent() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Login failed')
 
+      await refreshProfile()
       router.push(redirectTo)
       router.refresh()
     } catch (err: unknown) {
@@ -95,6 +98,7 @@ function LoginContent() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Invalid or expired code')
 
+      await refreshProfile()
       router.push(redirectTo)
       router.refresh()
     } catch (err: unknown) {
