@@ -9,9 +9,9 @@
 
 import { randomUUID } from "crypto"
 import { HttpError } from "@/lib/api/http-error"
+import { MAX_IMAGE_BYTES } from "./constants"
 
-export { MAX_BOOK_PHOTOS } from "./constants"
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+export { MAX_BOOK_PHOTOS, MAX_IMAGE_BYTES } from "./constants"
 
 type ImageKind = "jpg" | "png" | "webp" | "gif"
 
