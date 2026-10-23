@@ -315,3 +315,38 @@ export async function sendOtpEmail(email: string, code: string, purpose: "regist
 
   await sendEmail(email, subject, renderEmailLayout(body))
 }
+
+const FEEDBACK_TYPE_LABELS: Record<"bug" | "suggestion" | "other", string> = {
+  bug: "Bug report",
+  suggestion: "Suggestion",
+  other: "Feedback",
+}
+
+export async function sendFeedbackNotification(
+  type: "bug" | "suggestion" | "other",
+  message: string,
+  userName: string,
+  userEmail: string,
+  screenshotUrl: string | null,
+  pageUrl: string | null
+) {
+  const row = (label: string, value: string) => `
+    <tr>
+      <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;vertical-align:top;">${label}</td>
+      <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${value}</td>
+    </tr>`
+
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
+      New ${FEEDBACK_TYPE_LABELS[type].toLowerCase()}
+    </h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">Submitted from inside the BookMates app.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${row("From", `${userName} (${userEmail})`)}
+      ${pageUrl ? row("Page", pageUrl) : ""}
+      ${row("Message", message.replace(/\n/g, "<br/>"))}
+      ${screenshotUrl ? row("Screenshot", `<a href="${screenshotUrl}" style="color:#bc4a26;">${screenshotUrl}</a>`) : ""}
+    </table>`
+
+  await sendEmail(CONTACT_NOTIFY_EMAIL, `BookMates ${FEEDBACK_TYPE_LABELS[type]}`, renderEmailLayout(body))
+}

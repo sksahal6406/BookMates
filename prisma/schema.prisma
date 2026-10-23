@@ -123,6 +123,7 @@ model UserProfile {
   reviewReports  ReviewReport[] @relation("ReviewReports")
   refreshTokens        RefreshToken[]
   verificationTokens   VerificationToken[]
+  feedback             Feedback[]
 
   @@map("user_profiles")
 }
@@ -402,4 +403,29 @@ model EventLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
   @@map("event_logs")
+}
+
+enum FeedbackType {
+  bug
+  suggestion
+  other
+}
+
+// In-app bug reports/suggestions. No admin UI yet — rows are reviewed via
+// Prisma Studio or the email notification fired on submit (see mailer.ts);
+// add a dedicated view if/when volume justifies one.
+model Feedback {
+  id            String       @id @default(cuid())
+  userId        String       @map("user_id")
+  type          FeedbackType
+  message       String
+  screenshotUrl String?      @map("screenshot_url")
+  // Page the user was on when they submitted, for repro context.
+  pageUrl       String?      @map("page_url")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  user          UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("feedback")
 }

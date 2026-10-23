@@ -6,6 +6,7 @@ import { Menu, X } from 'lucide-react'
 import { useSession } from '@/components/auth/SessionProvider'
 import { Sidebar } from './Sidebar'
 import { VerifyEmailBanner } from './VerifyEmailBanner'
+import { FeedbackButton } from '@/components/feedback/FeedbackButton'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, loading } = useSession()
@@ -79,6 +80,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!profile.emailVerified && <VerifyEmailBanner />}
         {children}
       </main>
+
+      <FeedbackButton />
     </div>
   )
 }
