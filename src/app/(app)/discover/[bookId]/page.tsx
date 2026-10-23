@@ -19,7 +19,7 @@ import { useSession } from '@/components/auth/SessionProvider'
 import { useUserLocation } from '@/hooks/use-user-location'
 import { formatDistance } from '@/lib/geo/distance'
 import { CONDITION_LABELS, type NearbyBook } from '@/lib/discover/types'
-import { useRequestBorrow } from '@/lib/transactions/use-transactions'
+import { useMyTransactions, useRequestBorrow } from '@/lib/transactions/use-transactions'
 import { BookReviews } from '@/components/reviews/BookReviews'
 import { MIN_POINTS_TO_BORROW } from '@/lib/points/rules'
 
@@ -29,6 +29,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
   const { location } = useUserLocation()
   const [activePhoto, setActivePhoto] = useState(0)
   const requestBorrow = useRequestBorrow()
+  const myTransactions = useMyTransactions('borrower')
 
   const query = useQuery({
     queryKey: ['book', bookId, location?.latitude, location?.longitude],
@@ -60,6 +61,12 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
     }
     return null
   })()
+
+  const activeRequest = book
+    ? myTransactions.data?.transactions.find(
+        (t) => t.book.id === book.id && ['requested', 'approved', 'borrowed'].includes(t.status)
+      )
+    : undefined
 
   return (
     <div className="space-y-6">
@@ -188,9 +195,19 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
                 Owner
               </p>
               <div className="mt-2 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                  {(book.owner.name ?? 'R').charAt(0).toUpperCase()}
-                </div>
+                {book.owner.avatarUrl ? (
+                  <Image
+                    src={book.owner.avatarUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                    {(book.owner.name ?? 'R').charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                     {book.owner.name ?? 'BookMates reader'}
@@ -213,10 +230,14 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
             </div>
 
             <div className="mt-6">
-              {requestBorrow.isSuccess ? (
+              {requestBorrow.isSuccess || activeRequest ? (
                 <p className="inline-flex items-center gap-1.5 rounded-lg bg-secondary/10 px-4 py-3 text-sm font-medium text-secondary">
                   <Check className="h-4 w-4" aria-hidden />
-                  Request sent —{' '}
+                  {activeRequest?.status === 'approved'
+                    ? 'Request approved —'
+                    : activeRequest?.status === 'borrowed'
+                      ? 'Already borrowed —'
+                      : 'Already requested —'}{' '}
                   <Link href="/borrowing" className="underline hover:no-underline">
                     view in My Borrowings
                   </Link>

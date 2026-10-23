@@ -234,6 +234,13 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
   if (book.ownerId === userId) throw new HttpError("You can't borrow your own book", 400)
   if (book.status !== "available") throw new HttpError("This book isn't available to borrow", 400)
 
+  const existingRequest = await prisma.transaction.findFirst({
+    where: { bookId, borrowerId: userId, status: { in: ["requested", "approved", "borrowed"] } },
+  })
+  if (existingRequest) {
+    throw new HttpError("You already have a request for this book", 400)
+  }
+
   const profile = await prisma.userProfile.findUnique({ where: { id: userId } })
   if (!profile) throw new HttpError("Profile not found", 404)
   // Both checks live on the server: the discover page's copy of these rules is
@@ -245,66 +252,78 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
     throw new HttpError("Insufficient points for deposit", 400)
   }
 
-  return prisma.$transaction(async (tx) => {
-    const transaction = await tx.transaction.create({
-      data: {
-        bookId,
-        borrowerId: userId,
-        ownerId: book.ownerId,
-        depositPoints: book.depositPoints,
-        status: "requested",
-        dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
-      },
-    })
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const transaction = await tx.transaction.create({
+        data: {
+          bookId,
+          borrowerId: userId,
+          ownerId: book.ownerId,
+          depositPoints: book.depositPoints,
+          status: "requested",
+          dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
+        },
+      })
 
-    await tx.userProfile.update({
-      where: { id: userId },
-      data: { pointsBalance: { decrement: book.depositPoints } },
-    })
+      await tx.userProfile.update({
+        where: { id: userId },
+        data: { pointsBalance: { decrement: book.depositPoints } },
+      })
 
-    await tx.pointsLedger.create({
-      data: {
-        userId,
-        transactionId: transaction.id,
-        amount: -book.depositPoints,
-        reason: "deposit_hold",
-      },
-    })
+      await tx.pointsLedger.create({
+        data: {
+          userId,
+          transactionId: transaction.id,
+          amount: -book.depositPoints,
+          reason: "deposit_hold",
+        },
+      })
 
-    await logEvent(tx, {
-      actorId: userId,
-      entityType: "transaction",
-      entityId: transaction.id,
-      action: "transaction.requested",
-      metadata: { bookId, depositPoints: book.depositPoints },
-    })
+      await logEvent(tx, {
+        actorId: userId,
+        entityType: "transaction",
+        entityId: transaction.id,
+        action: "transaction.requested",
+        metadata: { bookId, depositPoints: book.depositPoints },
+      })
 
-    return transaction
-  })
+      return transaction
+    })
+  } catch (err) {
+    // Two requests racing past the check above: the DB's partial unique index
+    // (one active request per book+borrower) lets one through.
+    if ((err as { code?: string }).code === "P2002") {
+      throw new HttpError("You already have a request for this book", 400)
+    }
+    throw err
+  }
 }
 
 /** Shared by decline/cancel: both end a pending request the same way — refund the held deposit. */
 async function cancelWithRefund(
-  transactionId: string,
+  transaction: Transaction,
   callerId: string,
   action: "transaction.declined" | "transaction.cancelled"
 ): Promise<Transaction> {
   return prisma.$transaction(async (tx) => {
-    const updated = await tx.transaction.update({
-      where: { id: transactionId },
+    // Conditional on still being `requested`, so a decline and a cancel landing
+    // at the same moment can't both refund the same deposit.
+    const moved = await tx.transaction.updateMany({
+      where: { id: transaction.id, status: "requested" },
       data: { status: "cancelled" },
     })
+    if (moved.count === 0) throw new HttpError("This request can no longer be cancelled", 400)
 
     await tx.userProfile.update({
-      where: { id: updated.borrowerId },
-      data: { pointsBalance: { increment: updated.depositPoints } },
+      where: { id: transaction.borrowerId },
+      data: { pointsBalance: { increment: transaction.depositPoints } },
     })
 
     await tx.pointsLedger.create({
       data: {
-        userId: updated.borrowerId,
-        transactionId: updated.id,
-        amount: updated.depositPoints,
+        userId: transaction.borrowerId,
+        transactionId: transaction.id,
+        amount: transaction.depositPoints,
         reason: "deposit_refund",
       },
     })
@@ -312,11 +331,11 @@ async function cancelWithRefund(
     await logEvent(tx, {
       actorId: callerId,
       entityType: "transaction",
-      entityId: updated.id,
+      entityId: transaction.id,
       action,
     })
 
-    return updated
+    return tx.transaction.findUniqueOrThrow({ where: { id: transaction.id } })
   })
 }
 
@@ -356,7 +375,7 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
     throw new HttpError("This request can no longer be declined", 400)
   }
 
-  return cancelWithRefund(transactionId, callerId, "transaction.declined")
+  return cancelWithRefund(existing, callerId, "transaction.declined")
 }
 
 /**
@@ -385,7 +404,7 @@ export async function cancelBorrowRequest(
 
   if (existing.status === "requested") {
     if (!isBorrower) throw new HttpError("Decline the request instead of cancelling it", 400)
-    return cancelWithRefund(transactionId, callerId, "transaction.cancelled")
+    return cancelWithRefund(existing, callerId, "transaction.cancelled")
   }
   if (existing.status !== "approved") {
     throw new HttpError(
