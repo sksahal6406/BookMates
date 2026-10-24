@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-BookMates — a peer-to-peer book borrowing platform (points-based deposits, no payments), currently in a pre-launch waitlist-validation phase ahead of the full MVP build. See `PRD.md` for product scope.
+BookMates — a peer-to-peer book borrowing platform (points-based deposits, no payments). Live in production at bookmates.in: `product`'s MVP build (discover, shelf, lending/borrowing, points, profile) has merged into `main` and is deployed. See `PRD.md` for product scope.
 
 ## Commands
 
@@ -32,14 +32,15 @@ Prisma reads `DATABASE_URL`/`DIRECT_URL` from `.env` (not `.env.local` — that'
 
 ## Branch strategy
 
-- `main` — the live, public production state.
-- `product` — active MVP development. Kept in sync with `main` via fast-forward merges so shared infra (Prisma schema/migrations, auth lib, the pre-launch gate mechanism) doesn't diverge into conflicting histories. Rebase/fast-forward from `main` periodically rather than letting it drift.
+- `main` — the live, public production state. Now carries the full MVP (merged from `product` for launch), not just the waitlist landing page.
+- `product` — the ongoing integration branch for new feature work, same role as before launch. Kept in sync with `main` via fast-forward merges so shared infra (Prisma schema/migrations, auth lib, the pre-launch gate mechanism) doesn't diverge into conflicting histories. Rebase/fast-forward from `main` periodically rather than letting it drift; merge back to `main` for releases.
+- Feature branches (e.g. `fix/product-v1`, `feat/email-ui`) branch off and target `product`, not `main`, unless a change is a production hotfix.
 - Vercel deploys `main` only (`vercel.json`'s `ignoreCommand` skips builds for every other branch/PR, including `product`).
 - Never commit without explicit user permission, and always confirm which branch a commit/push should target before doing it — don't assume the currently checked-out branch is correct.
 
-## Pre-launch gate (`src/proxy.ts`)
+## Launch gate (`src/proxy.ts`)
 
-The whole app currently sits behind a runtime toggle, not a branch difference: `WAITLIST_ONLY_MODE` (env var, defaults to gated unless explicitly `"false"`). When gated, only `/` and `/api/*` are reachable — every other route redirects to `/`. This lets `main` (production, gated) and `product`/previews (open) share identical code with no proxy.ts divergence to merge later. The previous JWT-based route-protection logic (guarding `/dashboard`, `/profile`, etc. behind login) is preserved in git history for when this gate is retired.
+The app has launched: `WAITLIST_ONLY_MODE` is set to `"false"` in production, so all routes are reachable. The gate mechanism itself is still in the code (env var, defaults to gated unless explicitly `"false"`) and intentionally kept — it's the fastest way to re-gate the whole app behind just `/` (everything else redirects home) if ever needed, e.g. an incident or a deliberate soft-relaunch, without a code change or redeploying different logic. `robots.ts`/`sitemap.ts` mirror this same env var, so they don't need manual updates if the gate is ever toggled back on. The previous JWT-based route-protection logic (guarding `/dashboard`, `/profile`, etc. behind login) is preserved in git history for when this gate mechanism is eventually retired for good.
 
 ## Auth architecture
 
@@ -54,10 +55,10 @@ Self-managed — no Supabase, no third-party auth provider. All of it lives in `
 
 ## Data layer
 
-Prisma is the only data access path — `src/lib/prisma/client.ts` builds the client via `@prisma/adapter-pg` over a `pg.Pool`, not Prisma's bundled engine. `src/lib/api/books.ts` is a **server-only** module (imports `getSessionUser()`, uses `fs` for local photo uploads to `public/uploads/`) — it must only be called from route handlers or server components, never from client components, since Prisma can't run in the browser. It's not yet wired into any UI (dead code kept ready for the product-branch build-out).
+Prisma is the only data access path — `src/lib/prisma/client.ts` builds the client via `@prisma/adapter-pg` over a `pg.Pool`, not Prisma's bundled engine. `src/lib/api/books.ts` is a **server-only** module (imports `getSessionUser()`, uses `fs` for local photo uploads to `public/uploads/`) — it must only be called from route handlers or server components, never from client components, since Prisma can't run in the browser. It's live, backing the `/api/books*` and `/api/transactions*` route handlers.
 
 Schema naming: models are camelCase in Prisma, mapped to snake_case columns/tables via `@map`/`@@map` — there's no separate hand-written "database types" file; import types straight from `@prisma/client`.
 
 ## Design system (`src/app/globals.css`)
 
-Documented in the CSS file itself — read the comment block at the top before styling anything. Summary: warm cream/ink palette (terracotta primary, forest secondary), Lora (serif) reserved for display headlines only, Albert Sans (sans) for all UI chrome — never swap that pairing. Generous rounded radii, large vertical section rhythm. This is the one design language for the whole product, not just the waitlist page.
+Documented in the CSS file itself — read the comment block at the top before styling anything. Summary: warm cream/ink palette (terracotta primary, forest secondary), Lora (serif) reserved for display headlines only, Albert Sans (sans) for all UI chrome — never swap that pairing. Generous rounded radii, large vertical section rhythm. This is the one design language for the whole product, not just the marketing page.

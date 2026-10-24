@@ -5,9 +5,14 @@ import { FaqAccordion } from "@/components/marketing/FaqAccordion";
 import { Reveal } from "@/components/ui/Reveal";
 
 export const metadata: Metadata = {
-  title: "BookMates — Share stories, not shelves",
+  title: {
+    absolute: "BookMates — Share stories, not shelves",
+  },
   description:
     "BookMates is Ahmedabad's peer-to-peer book borrowing platform. Discover books from readers nearby, borrow with refundable points instead of money, and build your reading community.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     title: "BookMates — Share stories, not shelves",
     description:
@@ -61,6 +66,31 @@ const FAQS = [
 export default function Home() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: "BookMates",
+            url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, ""),
+            description:
+              "Ahmedabad's peer-to-peer book borrowing platform. Find books near you, borrow with refundable points instead of money.",
+          }),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "BookMates",
+            url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, ""),
+          }),
+        }}
+      />
+
       <section className="relative overflow-hidden px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 lg:gap-16 items-center">
           <div className="text-center lg:text-left">
