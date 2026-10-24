@@ -258,6 +258,8 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      // No points move here: the deposit is only taken when the owner approves
+      // (see approveBorrow), so a pending request costs the borrower nothing.
       const transaction = await tx.transaction.create({
         data: {
           bookId,
@@ -266,20 +268,6 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
           depositPoints: book.depositPoints,
           status: "requested",
           dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
-        },
-      })
-
-      await tx.userProfile.update({
-        where: { id: userId },
-        data: { pointsBalance: { decrement: book.depositPoints } },
-      })
-
-      await tx.pointsLedger.create({
-        data: {
-          userId,
-          transactionId: transaction.id,
-          amount: -book.depositPoints,
-          reason: "deposit_hold",
         },
       })
 
@@ -305,37 +293,24 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
 
 /**
  * Shared by decline/cancel/expire/supersede: all end a pending request the
- * same way — refund the held deposit. `callerId` is null for system-triggered
- * endings (cron expiry, auto-superseding rival requests), matching EventLog's
- * convention for actor-less events.
+ * same way. No points move — a `requested` loan hasn't had its deposit taken
+ * yet. `callerId` is null for system-triggered endings (cron expiry,
+ * auto-superseding rival requests), matching EventLog's convention for
+ * actor-less events.
  */
-async function cancelWithRefund(
+async function closePendingRequest(
   transaction: Transaction,
   callerId: string | null,
   action: "transaction.declined" | "transaction.cancelled" | "transaction.expired" | "transaction.superseded"
 ): Promise<Transaction> {
   return prisma.$transaction(async (tx) => {
     // Conditional on still being `requested`, so a decline and a cancel landing
-    // at the same moment can't both refund the same deposit.
+    // at the same moment can't both close the same request.
     const moved = await tx.transaction.updateMany({
       where: { id: transaction.id, status: "requested" },
       data: { status: "cancelled" },
     })
     if (moved.count === 0) throw new HttpError("This request can no longer be cancelled", 400)
-
-    await tx.userProfile.update({
-      where: { id: transaction.borrowerId },
-      data: { pointsBalance: { increment: transaction.depositPoints } },
-    })
-
-    await tx.pointsLedger.create({
-      data: {
-        userId: transaction.borrowerId,
-        transactionId: transaction.id,
-        amount: transaction.depositPoints,
-        reason: "deposit_refund",
-      },
-    })
 
     await logEvent(tx, {
       actorId: callerId,
@@ -362,15 +337,44 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
     throw new HttpError("This request can no longer be approved", 400)
   }
 
-  const [transaction] = await prisma.$transaction([
-    prisma.transaction.update({
-      where: { id: transactionId },
+  const transaction = await prisma.$transaction(async (tx) => {
+    // Conditional on still being `requested`, so a double-click or a racing
+    // cancel can't approve (and charge) the same request twice.
+    const moved = await tx.transaction.updateMany({
+      where: { id: transactionId, status: "requested" },
       data: { status: "approved", approvedAt: new Date() },
-    }),
+    })
+    if (moved.count === 0) throw new HttpError("This request can no longer be approved", 400)
+
+    // The deposit is taken now, not at request time. The balance may have
+    // dropped since the borrower asked (other approvals, other spending), so
+    // the guard lives in the UPDATE itself rather than a separate read.
+    const charged = await tx.userProfile.updateMany({
+      where: { id: existing.borrowerId, pointsBalance: { gte: existing.depositPoints } },
+      data: { pointsBalance: { decrement: existing.depositPoints } },
+    })
+    if (charged.count === 0) {
+      throw new HttpError(
+        "The borrower no longer has enough points for this deposit. Decline the request instead.",
+        400
+      )
+    }
+
+    await tx.pointsLedger.create({
+      data: {
+        userId: existing.borrowerId,
+        transactionId,
+        amount: -existing.depositPoints,
+        reason: "deposit_hold",
+      },
+    })
+
     // Reserve the book so it drops out of Discover and can't be double-requested
     // while this borrow is pending a meetup.
-    prisma.book.update({ where: { id: existing.bookId }, data: { status: "unavailable" } }),
-  ])
+    await tx.book.update({ where: { id: existing.bookId }, data: { status: "unavailable" } })
+
+    return tx.transaction.findUniqueOrThrow({ where: { id: transactionId } })
+  })
 
   await logEvent(prisma, {
     actorId: callerId,
@@ -380,8 +384,8 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
   })
 
   // Any other reader who requested this same book loses out once it's
-  // promised to someone else — refund them rather than leaving their
-  // deposit held against a book that's no longer available.
+  // promised to someone else — close their requests rather than leaving them
+  // pending against a book that's no longer available.
   const rivals = await prisma.transaction.findMany({
     where: { bookId: existing.bookId, status: "requested", id: { not: transactionId } },
     include: { book: true, borrower: true, owner: true, review: true },
@@ -389,7 +393,7 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
 
   const superseded: TransactionWithParties[] = []
   for (const rival of rivals) {
-    await cancelWithRefund(rival, null, "transaction.superseded")
+    await closePendingRequest(rival, null, "transaction.superseded")
     superseded.push(rival)
   }
 
@@ -397,9 +401,9 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
 }
 
 /**
- * Auto-cancels (with full refund) any `requested` transaction the owner never
- * acted on within REQUEST_EXPIRY_DAYS, so a borrower's deposit can't stay
- * held hostage to an unresponsive owner. Meant to run on a daily cron — see
+ * Auto-cancels any `requested` transaction the owner never acted on within
+ * REQUEST_EXPIRY_DAYS, so a borrower isn't left waiting on an unresponsive
+ * owner. Meant to run on a daily cron — see
  * src/app/api/cron/expire-requests/route.ts.
  */
 export async function expireStaleRequests(): Promise<TransactionWithParties[]> {
@@ -411,7 +415,7 @@ export async function expireStaleRequests(): Promise<TransactionWithParties[]> {
 
   const expired: TransactionWithParties[] = []
   for (const transaction of stale) {
-    await cancelWithRefund(transaction, null, "transaction.expired")
+    await closePendingRequest(transaction, null, "transaction.expired")
     expired.push(transaction)
   }
   return expired
@@ -425,14 +429,14 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
     throw new HttpError("This request can no longer be declined", 400)
   }
 
-  return cancelWithRefund(existing, callerId, "transaction.declined")
+  return closePendingRequest(existing, callerId, "transaction.declined")
 }
 
 /**
  * Cancels a loan that hasn't been handed over yet.
  *
  * - `requested`: only the borrower can withdraw; the owner declines instead.
- *   The deposit comes back in full.
+ *   No deposit has been taken yet, so no points move.
  * - `approved` (before the pickup code): either side. The borrower always gets
  *   their full deposit back. A borrower who cancels after the meetup was agreed
  *   forfeits BORROWER_CANCEL_FEE_RATE to the owner. An owner who cancels pays
@@ -454,7 +458,7 @@ export async function cancelBorrowRequest(
 
   if (existing.status === "requested") {
     if (!isBorrower) throw new HttpError("Decline the request instead of cancelling it", 400)
-    return cancelWithRefund(existing, callerId, "transaction.cancelled")
+    return closePendingRequest(existing, callerId, "transaction.cancelled")
   }
   if (existing.status !== "approved") {
     throw new HttpError(

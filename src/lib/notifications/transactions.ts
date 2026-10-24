@@ -48,8 +48,7 @@ export async function sendBorrowDeclinedEmail(borrowerEmail: string, bookTitle: 
       Request declined
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
-      Your request to borrow <strong>${bookTitle}</strong> was declined. Your deposit points have been
-      refunded.
+      Your request to borrow <strong>${bookTitle}</strong> was declined. No points were deducted.
     </p>${buttonRow("Find another book", "discover")}`
   await sendEmail(borrowerEmail, `Your request for ${bookTitle} was declined`, renderEmailLayout(body))
 }
@@ -156,7 +155,7 @@ export async function sendRequestExpiredEmail(borrowerEmail: string, bookTitle: 
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       The owner of <strong>${bookTitle}</strong> didn't respond to your request in time, so it's been
-      cancelled and your deposit points have been refunded in full. Feel free to request it again, or
+      cancelled and no points were deducted. Feel free to request it again, or
       find another copy nearby.
     </p>${buttonRow("Find another book", "discover")}`
   await sendEmail(borrowerEmail, `Your request for ${bookTitle} expired`, renderEmailLayout(body))
@@ -169,7 +168,7 @@ export async function sendRequestSupersededEmail(borrowerEmail: string, bookTitl
     </h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#4a4238;">
       <strong>${bookTitle}</strong> was just approved for someone else who requested it, so your request
-      has been cancelled and your deposit points have been refunded in full. Keep an eye on Discover —
+      has been cancelled and no points were deducted. Keep an eye on Discover —
       it'll show up again once it's returned.
     </p>${buttonRow("Browse Discover", "discover")}`
   await sendEmail(borrowerEmail, `${bookTitle} is no longer available`, renderEmailLayout(body))

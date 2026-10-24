@@ -5,8 +5,11 @@ import { prisma } from "@/lib/prisma/client"
 import { HttpError } from "@/lib/api/http-error"
 import type { PointsReason } from "@prisma/client"
 
-/** Statuses where the borrower's deposit is still tied up in a live loan. */
-const ACTIVE_LOAN_STATUSES = ["requested", "approved", "borrowed"] as const
+/**
+ * Statuses where the borrower's deposit is still tied up in a live loan. Not
+ * `requested`: the deposit is only taken once the owner approves.
+ */
+const ACTIVE_LOAN_STATUSES = ["approved", "borrowed"] as const
 
 /**
  * What counts as *earned*: points the platform paid for doing something.
@@ -31,7 +34,7 @@ export interface PointsSummary {
   /** Spendable right now — the `pointsBalance` column. */
   available: number
   /**
-   * Deposits locked in live loans. The deposit is *deducted* at request time,
+   * Deposits locked in live loans. The deposit is *deducted* when the owner approves,
    * so without this number a borrower with three books out just sees a balance
    * that looks mysteriously low.
    */
