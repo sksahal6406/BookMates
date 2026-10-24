@@ -294,12 +294,7 @@ export default function Home() {
 
           <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-10 lg:gap-16 items-center px-6 py-14 sm:px-12 sm:py-20 lg:py-24">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-ink-foreground/20 bg-ink-foreground/10 px-4 py-1.5 text-xs font-medium text-ink-foreground backdrop-blur-sm">
-                <span className="h-2 w-2 rounded-full bg-primary" />
-                Now in beta
-              </span>
-
-              <h2 className="font-display mt-5 text-3xl sm:text-4xl lg:text-5xl font-semibold leading-[1.1] text-ink-foreground">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold leading-[1.1] text-ink-foreground">
                 Your next great read starts here.
               </h2>
               <p className="mt-4 text-ink-foreground/70 max-w-md">

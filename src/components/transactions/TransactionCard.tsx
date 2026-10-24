@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { BookOpen } from 'lucide-react'
 import type { PublicTransaction } from '@/lib/transactions/types'
 import type { TransactionRole } from '@/lib/transactions/use-transactions'
@@ -38,7 +39,7 @@ export function TransactionCard({
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
-      <div className="flex items-start gap-4">
+      <Link href={`/discover/${transaction.book.id}`} className="flex items-start gap-4">
         <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
           {cover ? (
             <Image src={cover} alt={transaction.book.title} fill sizes="56px" className="object-cover" />
@@ -50,7 +51,7 @@ export function TransactionCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-foreground">
+            <h3 className="font-display text-base font-semibold text-foreground hover:underline">
               {transaction.book.title}
             </h3>
             <span
@@ -68,7 +69,7 @@ export function TransactionCard({
               ` · due ${new Date(transaction.dueDate).toLocaleDateString('en-IN')}`}
           </p>
         </div>
-      </div>
+      </Link>
       {children && <div className="mt-4 space-y-3">{children}</div>}
     </div>
   )

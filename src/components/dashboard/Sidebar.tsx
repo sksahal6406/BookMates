@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Coins, LogOut } from 'lucide-react'
+import { Coins, LogOut, MessageCircle } from 'lucide-react'
 import clsx from 'clsx'
 import { useSession } from '@/components/auth/SessionProvider'
 import { NAV_GROUPS } from './nav'
@@ -77,6 +77,18 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
+
+      <div className="px-4 pb-4">
+        <a
+          href="https://chat.whatsapp.com/E7kBtKvdRmVDaklnaCECXJ"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden />
+          Join our community
+        </a>
+      </div>
 
       <div className="border-t border-border p-4">
         <div className="flex items-center gap-3">

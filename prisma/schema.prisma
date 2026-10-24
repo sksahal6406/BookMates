@@ -85,7 +85,8 @@ enum PointsReason {
   // owner as `cancellation_compensation` for holding the book.
   cancellation_fee
   cancellation_compensation
-  // Owner cancelled an approved loan: a debit that is removed from the economy.
+  // Owner cancelled an approved loan: a debit paid over to the borrower as
+  // `cancellation_compensation`, same shape as the borrower's own cancellation_fee.
   owner_cancellation_penalty
 }
 

@@ -125,7 +125,12 @@ export function DiscoverMap({
       ],
       { padding: 48, duration: 600 }
     )
-  }, [center, radiusMeters, ready])
+    // `center` is a plain object re-created on every render of the parent
+    // (useUserLocation doesn't memoize it) — depend on its primitives, not
+    // its reference, or every unrelated re-render (e.g. selecting a marker)
+    // would re-trigger this animated fitBounds and visibly "shift" the camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [center.latitude, center.longitude, radiusMeters, ready])
 
   // "You are here" marker.
   useEffect(() => {
