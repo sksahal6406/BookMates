@@ -31,7 +31,8 @@ export async function POST(
         other.email,
         transaction.book.title,
         canceller.name ?? canceller.email,
-        reason ?? null
+        reason ?? null,
+        isOwner ? "borrower" : "owner"
       ).catch((err) => console.error("Failed to send cancellation email:", err))
     }
     return NextResponse.json({ transaction: transaction ? toPublicTransaction(transaction) : null })

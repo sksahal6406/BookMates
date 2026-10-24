@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth/session"
 import { approveBorrow, getTransactionById } from "@/lib/api/books"
 import { handleApiError } from "@/lib/api/http-error"
 import { toPublicTransaction } from "@/lib/auth/serialize"
-import { sendBorrowApprovedEmail } from "@/lib/notifications/transactions"
+import { sendBorrowApprovedEmail, sendRequestSupersededEmail } from "@/lib/notifications/transactions"
 
 export async function POST(
   _request: NextRequest,
@@ -16,12 +16,18 @@ export async function POST(
     }
 
     const { transactionId } = await ctx.params
-    await approveBorrow(transactionId, session.id)
+    const { superseded } = await approveBorrow(transactionId, session.id)
     const transaction = await getTransactionById(transactionId)
 
     if (transaction) {
       await sendBorrowApprovedEmail(transaction.borrower.email, transaction.book.title).catch((err) =>
         console.error("Failed to send borrow approved email:", err)
+      )
+    }
+
+    for (const rival of superseded) {
+      await sendRequestSupersededEmail(rival.borrower.email, rival.book.title).catch((err) =>
+        console.error("Failed to send request superseded email:", err)
       )
     }
 

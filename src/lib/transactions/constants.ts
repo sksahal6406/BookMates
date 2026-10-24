@@ -53,7 +53,15 @@ export const LATE_PENALTY_MAX_RATE = 0.5
 export const BORROWER_CANCEL_FEE_RATE = 0.1
 
 /**
- * Owner cancels an approved loan: they lose this many points (removed from the
- * economy). The borrower always gets their full deposit back either way.
+ * Owner cancels an approved loan: they lose this many points, paid to the
+ * borrower as compensation (see cancelBorrowRequest). The borrower always
+ * gets their full deposit back on top of this, either way.
  */
 export const OWNER_CANCEL_PENALTY_POINTS = 20
+
+/**
+ * A `requested` loan the owner never responds to is auto-cancelled (full
+ * refund) after this long, so a borrower's deposit can't stay held hostage to
+ * an owner who's gone quiet. See expireStaleRequests() in lib/api/books.ts.
+ */
+export const REQUEST_EXPIRY_DAYS = 7

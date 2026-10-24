@@ -62,6 +62,37 @@ export default function ShelfPage() {
           </span>
         </Link>
       </div>
+
+      <div className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-display text-xl font-semibold text-foreground">How BookMates works</h2>
+        <div className="mt-5 grid gap-5 sm:grid-cols-3">
+          {[
+            {
+              step: '1',
+              title: 'List your books',
+              body: "Add books you're done reading. Set a refundable points deposit — no cash changes hands.",
+            },
+            {
+              step: '2',
+              title: 'Borrow nearby',
+              body: 'Browse Discover, request a book, and pay its deposit in points — refunded in full when you return it.',
+            },
+            {
+              step: '3',
+              title: 'Return on time, earn more',
+              body: 'On-time returns get a bonus on top of the refund, and lending a book earns the owner points too.',
+            },
+          ].map(({ step, title, body }) => (
+            <div key={step}>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                {step}
+              </span>
+              <h3 className="mt-3 text-sm font-semibold text-foreground">{title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
