@@ -13,7 +13,11 @@ import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
 import { assertEmailVerified } from "@/lib/auth/verification-gate"
 import { MAX_BOOK_PHOTOS, validateImageUpload } from "@/lib/uploads/image"
 import { storeImage } from "@/lib/uploads/storage"
-import { BORROWER_CANCEL_FEE_RATE, OWNER_CANCEL_PENALTY_POINTS } from "@/lib/transactions/constants"
+import {
+  BORROWER_CANCEL_FEE_RATE,
+  OWNER_CANCEL_PENALTY_POINTS,
+  REQUEST_EXPIRY_DAYS,
+} from "@/lib/transactions/constants"
 import { logEvent } from "@/lib/events/log"
 import type { Book, Transaction, BookCondition, PointsReason, Prisma, Review, UserProfile } from "@prisma/client"
 
@@ -234,6 +238,13 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
   if (book.ownerId === userId) throw new HttpError("You can't borrow your own book", 400)
   if (book.status !== "available") throw new HttpError("This book isn't available to borrow", 400)
 
+  const existingRequest = await prisma.transaction.findFirst({
+    where: { bookId, borrowerId: userId, status: { in: ["requested", "approved", "borrowed"] } },
+  })
+  if (existingRequest) {
+    throw new HttpError("You already have a request for this book", 400)
+  }
+
   const profile = await prisma.userProfile.findUnique({ where: { id: userId } })
   if (!profile) throw new HttpError("Profile not found", 404)
   // Both checks live on the server: the discover page's copy of these rules is
@@ -245,66 +256,83 @@ export async function requestBorrow(bookId: string): Promise<Transaction> {
     throw new HttpError("Insufficient points for deposit", 400)
   }
 
-  return prisma.$transaction(async (tx) => {
-    const transaction = await tx.transaction.create({
-      data: {
-        bookId,
-        borrowerId: userId,
-        ownerId: book.ownerId,
-        depositPoints: book.depositPoints,
-        status: "requested",
-        dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
-      },
-    })
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const transaction = await tx.transaction.create({
+        data: {
+          bookId,
+          borrowerId: userId,
+          ownerId: book.ownerId,
+          depositPoints: book.depositPoints,
+          status: "requested",
+          dueDate: new Date(Date.now() + book.maxBorrowDays * 24 * 60 * 60 * 1000),
+        },
+      })
 
-    await tx.userProfile.update({
-      where: { id: userId },
-      data: { pointsBalance: { decrement: book.depositPoints } },
-    })
+      await tx.userProfile.update({
+        where: { id: userId },
+        data: { pointsBalance: { decrement: book.depositPoints } },
+      })
 
-    await tx.pointsLedger.create({
-      data: {
-        userId,
-        transactionId: transaction.id,
-        amount: -book.depositPoints,
-        reason: "deposit_hold",
-      },
-    })
+      await tx.pointsLedger.create({
+        data: {
+          userId,
+          transactionId: transaction.id,
+          amount: -book.depositPoints,
+          reason: "deposit_hold",
+        },
+      })
 
-    await logEvent(tx, {
-      actorId: userId,
-      entityType: "transaction",
-      entityId: transaction.id,
-      action: "transaction.requested",
-      metadata: { bookId, depositPoints: book.depositPoints },
-    })
+      await logEvent(tx, {
+        actorId: userId,
+        entityType: "transaction",
+        entityId: transaction.id,
+        action: "transaction.requested",
+        metadata: { bookId, depositPoints: book.depositPoints },
+      })
 
-    return transaction
-  })
+      return transaction
+    })
+  } catch (err) {
+    // Two requests racing past the check above: the DB's partial unique index
+    // (one active request per book+borrower) lets one through.
+    if ((err as { code?: string }).code === "P2002") {
+      throw new HttpError("You already have a request for this book", 400)
+    }
+    throw err
+  }
 }
 
-/** Shared by decline/cancel: both end a pending request the same way — refund the held deposit. */
+/**
+ * Shared by decline/cancel/expire/supersede: all end a pending request the
+ * same way — refund the held deposit. `callerId` is null for system-triggered
+ * endings (cron expiry, auto-superseding rival requests), matching EventLog's
+ * convention for actor-less events.
+ */
 async function cancelWithRefund(
-  transactionId: string,
-  callerId: string,
-  action: "transaction.declined" | "transaction.cancelled"
+  transaction: Transaction,
+  callerId: string | null,
+  action: "transaction.declined" | "transaction.cancelled" | "transaction.expired" | "transaction.superseded"
 ): Promise<Transaction> {
   return prisma.$transaction(async (tx) => {
-    const updated = await tx.transaction.update({
-      where: { id: transactionId },
+    // Conditional on still being `requested`, so a decline and a cancel landing
+    // at the same moment can't both refund the same deposit.
+    const moved = await tx.transaction.updateMany({
+      where: { id: transaction.id, status: "requested" },
       data: { status: "cancelled" },
     })
+    if (moved.count === 0) throw new HttpError("This request can no longer be cancelled", 400)
 
     await tx.userProfile.update({
-      where: { id: updated.borrowerId },
-      data: { pointsBalance: { increment: updated.depositPoints } },
+      where: { id: transaction.borrowerId },
+      data: { pointsBalance: { increment: transaction.depositPoints } },
     })
 
     await tx.pointsLedger.create({
       data: {
-        userId: updated.borrowerId,
-        transactionId: updated.id,
-        amount: updated.depositPoints,
+        userId: transaction.borrowerId,
+        transactionId: transaction.id,
+        amount: transaction.depositPoints,
         reason: "deposit_refund",
       },
     })
@@ -312,15 +340,21 @@ async function cancelWithRefund(
     await logEvent(tx, {
       actorId: callerId,
       entityType: "transaction",
-      entityId: updated.id,
+      entityId: transaction.id,
       action,
     })
 
-    return updated
+    return tx.transaction.findUniqueOrThrow({ where: { id: transaction.id } })
   })
 }
 
-export async function approveBorrow(transactionId: string, callerId: string): Promise<Transaction> {
+export interface ApproveBorrowResult {
+  transaction: Transaction
+  /** Other pending requests on the same book, auto-declined with a refund — so the route can notify them. */
+  superseded: TransactionWithParties[]
+}
+
+export async function approveBorrow(transactionId: string, callerId: string): Promise<ApproveBorrowResult> {
   const existing = await prisma.transaction.findUnique({ where: { id: transactionId } })
   if (!existing) throw new HttpError("Transaction not found", 404)
   if (existing.ownerId !== callerId) throw new HttpError("Forbidden", 403)
@@ -345,7 +379,42 @@ export async function approveBorrow(transactionId: string, callerId: string): Pr
     action: "transaction.approved",
   })
 
-  return transaction
+  // Any other reader who requested this same book loses out once it's
+  // promised to someone else — refund them rather than leaving their
+  // deposit held against a book that's no longer available.
+  const rivals = await prisma.transaction.findMany({
+    where: { bookId: existing.bookId, status: "requested", id: { not: transactionId } },
+    include: { book: true, borrower: true, owner: true, review: true },
+  })
+
+  const superseded: TransactionWithParties[] = []
+  for (const rival of rivals) {
+    await cancelWithRefund(rival, null, "transaction.superseded")
+    superseded.push(rival)
+  }
+
+  return { transaction, superseded }
+}
+
+/**
+ * Auto-cancels (with full refund) any `requested` transaction the owner never
+ * acted on within REQUEST_EXPIRY_DAYS, so a borrower's deposit can't stay
+ * held hostage to an unresponsive owner. Meant to run on a daily cron — see
+ * src/app/api/cron/expire-requests/route.ts.
+ */
+export async function expireStaleRequests(): Promise<TransactionWithParties[]> {
+  const cutoff = new Date(Date.now() - REQUEST_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
+  const stale = await prisma.transaction.findMany({
+    where: { status: "requested", requestedAt: { lt: cutoff } },
+    include: { book: true, borrower: true, owner: true, review: true },
+  })
+
+  const expired: TransactionWithParties[] = []
+  for (const transaction of stale) {
+    await cancelWithRefund(transaction, null, "transaction.expired")
+    expired.push(transaction)
+  }
+  return expired
 }
 
 export async function declineBorrow(transactionId: string, callerId: string): Promise<Transaction> {
@@ -356,7 +425,7 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
     throw new HttpError("This request can no longer be declined", 400)
   }
 
-  return cancelWithRefund(transactionId, callerId, "transaction.declined")
+  return cancelWithRefund(existing, callerId, "transaction.declined")
 }
 
 /**
@@ -366,8 +435,8 @@ export async function declineBorrow(transactionId: string, callerId: string): Pr
  *   The deposit comes back in full.
  * - `approved` (before the pickup code): either side. The borrower always gets
  *   their full deposit back. A borrower who cancels after the meetup was agreed
- *   forfeits BORROWER_CANCEL_FEE_RATE to the owner. An owner who cancels loses
- *   OWNER_CANCEL_PENALTY_POINTS, removed from the economy.
+ *   forfeits BORROWER_CANCEL_FEE_RATE to the owner. An owner who cancels pays
+ *   OWNER_CANCEL_PENALTY_POINTS to the borrower, regardless of meetup stage.
  * - `borrowed` or later: not cancellable — the book is out, so the return is the
  *   only way forward.
  */
@@ -385,7 +454,7 @@ export async function cancelBorrowRequest(
 
   if (existing.status === "requested") {
     if (!isBorrower) throw new HttpError("Decline the request instead of cancelling it", 400)
-    return cancelWithRefund(transactionId, callerId, "transaction.cancelled")
+    return cancelWithRefund(existing, callerId, "transaction.cancelled")
   }
   if (existing.status !== "approved") {
     throw new HttpError(
@@ -425,10 +494,18 @@ export async function cancelBorrowRequest(
       ledgerRows.push({ userId: existing.ownerId, amount: borrowerFee, reason: "cancellation_compensation" })
     }
     if (ownerPenalty > 0) {
+      // Paid to the borrower they left hanging, not burned — same "the
+      // cancelling side compensates the other" shape as the borrower's fee
+      // above, just in the other direction.
       ledgerRows.push({
         userId: existing.ownerId,
         amount: -ownerPenalty,
         reason: "owner_cancellation_penalty",
+      })
+      ledgerRows.push({
+        userId: existing.borrowerId,
+        amount: ownerPenalty,
+        reason: "cancellation_compensation",
       })
     }
 
@@ -437,7 +514,7 @@ export async function cancelBorrowRequest(
     })
     await tx.userProfile.update({
       where: { id: existing.borrowerId },
-      data: { pointsBalance: { increment: depositPoints - borrowerFee } },
+      data: { pointsBalance: { increment: depositPoints - borrowerFee + ownerPenalty } },
     })
     if (borrowerFee > 0 || ownerPenalty > 0) {
       await tx.userProfile.update({

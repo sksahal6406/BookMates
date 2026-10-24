@@ -5,9 +5,14 @@ import { FaqAccordion } from "@/components/marketing/FaqAccordion";
 import { Reveal } from "@/components/ui/Reveal";
 
 export const metadata: Metadata = {
-  title: "BookMates — Share stories, not shelves",
+  title: {
+    absolute: "BookMates — Share stories, not shelves",
+  },
   description:
     "BookMates is Ahmedabad's peer-to-peer book borrowing platform. Discover books from readers nearby, borrow with refundable points instead of money, and build your reading community.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     title: "BookMates — Share stories, not shelves",
     description:
@@ -61,6 +66,31 @@ const FAQS = [
 export default function Home() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: "BookMates",
+            url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, ""),
+            description:
+              "Ahmedabad's peer-to-peer book borrowing platform. Find books near you, borrow with refundable points instead of money.",
+          }),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "BookMates",
+            url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, ""),
+          }),
+        }}
+      />
+
       <section className="relative overflow-hidden px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 lg:gap-16 items-center">
           <div className="text-center lg:text-left">
@@ -294,12 +324,7 @@ export default function Home() {
 
           <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-10 lg:gap-16 items-center px-6 py-14 sm:px-12 sm:py-20 lg:py-24">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-ink-foreground/20 bg-ink-foreground/10 px-4 py-1.5 text-xs font-medium text-ink-foreground backdrop-blur-sm">
-                <span className="h-2 w-2 rounded-full bg-primary" />
-                Now in beta
-              </span>
-
-              <h2 className="font-display mt-5 text-3xl sm:text-4xl lg:text-5xl font-semibold leading-[1.1] text-ink-foreground">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold leading-[1.1] text-ink-foreground">
                 Your next great read starts here.
               </h2>
               <p className="mt-4 text-ink-foreground/70 max-w-md">

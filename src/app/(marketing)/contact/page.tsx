@@ -2,8 +2,16 @@ import type { Metadata } from 'next'
 import { ContactForm } from '@/components/contact/ContactForm'
 
 export const metadata: Metadata = {
-  title: 'Contact BookMates',
+  title: 'Contact',
   description: 'Get in touch with the BookMates team.',
+  alternates: {
+    canonical: '/contact',
+  },
+  openGraph: {
+    title: 'Contact BookMates',
+    description: 'Get in touch with the BookMates team.',
+    type: 'website',
+  },
 }
 
 const CONTACT_EMAIL = 'shubhampatel0513@gmail.com'

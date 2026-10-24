@@ -2,8 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — BookMates',
+  title: 'Terms of Service',
   description: 'The terms that govern your use of BookMates.',
+  alternates: {
+    canonical: '/terms',
+  },
 }
 
 export default function TermsPage() {

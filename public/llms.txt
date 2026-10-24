@@ -1,0 +1,12 @@
+# BookMates
+
+> Peer-to-peer book borrowing platform, live in Ahmedabad. Find books near you, borrow with refundable points instead of money, and build a reading community.
+
+BookMates is a live product. Signing up, browsing nearby books, lending, and borrowing all require an account, so those pages are not publicly crawlable — the pages below are the ones open to the public.
+
+## Pages
+
+- [Home](/): overview, how it works, FAQ, and sign-up.
+- [Contact](/contact): how to reach the BookMates team.
+- [Privacy Policy](/privacy): how BookMates collects, uses, and protects user information.
+- [Terms of Service](/terms): the terms that govern use of BookMates.
