@@ -26,6 +26,13 @@ export async function GET(request: NextRequest) {
       latitude: query.lat,
       longitude: query.lng,
       radiusMeters: query.radius,
+      bounds:
+        query.west !== undefined &&
+        query.south !== undefined &&
+        query.east !== undefined &&
+        query.north !== undefined
+          ? { west: query.west, south: query.south, east: query.east, north: query.north }
+          : undefined,
       genre: query.genre,
       language: query.language,
       condition: query.condition,

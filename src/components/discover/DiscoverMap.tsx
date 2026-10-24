@@ -5,7 +5,7 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { degreesPerMeterLongitude, METERS_PER_DEG_LAT } from '@/lib/geo/constants'
 import type { LatLng } from '@/lib/geo/distance'
-import type { NearbyBook } from '@/lib/discover/types'
+import type { MapBounds, NearbyBook } from '@/lib/discover/types'
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ''
 const RADIUS_SOURCE_ID = 'search-radius'
@@ -46,18 +46,26 @@ export function DiscoverMap({
   books,
   selectedId,
   onSelect,
+  onViewportChange,
 }: {
   center: LatLng
   radiusMeters: number
   books: NearbyBook[]
   selectedId: string | null
   onSelect: (book: NearbyBook | null) => void
+  /** Fired once the map settles after a pan, zoom or recentre. */
+  onViewportChange: (bounds: MapBounds) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
   const markersRef = useRef<Map<string, mapboxgl.Marker>>(new Map())
   const userMarkerRef = useRef<mapboxgl.Marker | null>(null)
   const [ready, setReady] = useState(false)
+  // Latest callback without re-subscribing the map listener on every render.
+  const onViewportChangeRef = useRef(onViewportChange)
+  useEffect(() => {
+    onViewportChangeRef.current = onViewportChange
+  }, [onViewportChange])
 
   // Create the map once; `center`/`radius` changes are handled by the effects
   // below so the instance is never torn down mid-session.
@@ -70,10 +78,24 @@ export function DiscoverMap({
       style: 'mapbox://styles/mapbox/light-v11',
       center: [center.longitude, center.latitude],
       zoom: 13,
+      // Keeps the visible area under the API's viewport size cap.
+      minZoom: 8,
       attributionControl: false,
     })
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right')
     map.on('load', () => setReady(true))
+    // moveend covers pan, zoom and the fitBounds recentre alike, and only fires
+    // once the camera stops — so a drag is one report, not one per frame.
+    map.on('moveend', () => {
+      const b = map.getBounds()
+      if (!b) return
+      onViewportChangeRef.current({
+        west: b.getWest(),
+        south: b.getSouth(),
+        east: b.getEast(),
+        north: b.getNorth(),
+      })
+    })
     mapRef.current = map
 
     const markers = markersRef.current
