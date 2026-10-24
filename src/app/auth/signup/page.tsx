@@ -1,15 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
 import { PasswordInput } from '@/components/ui/PasswordInput'
+import { useSession } from '@/components/auth/SessionProvider'
 
 export default function SignupPage() {
   const router = useRouter()
   const { addToast } = useToast()
+  const { profile, loading: sessionLoading } = useSession()
+
+  // Already signed in — skip the signup form.
+  useEffect(() => {
+    if (!sessionLoading && profile) {
+      router.replace('/shelf')
+    }
+  }, [sessionLoading, profile, router])
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
   const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request')
@@ -121,6 +130,14 @@ export default function SignupPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (sessionLoading || profile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    )
   }
 
   return (

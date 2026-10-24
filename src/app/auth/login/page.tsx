@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
@@ -14,7 +14,15 @@ function LoginContent() {
   const searchParams = useSearchParams()
   const redirectTo = searchParams.get('redirectTo') || '/shelf'
   const { addToast } = useToast()
-  const { refreshProfile } = useSession()
+  const { profile, loading: sessionLoading, refreshProfile } = useSession()
+
+  // Already signed in (valid session cookie) and landed on the login page
+  // anyway — e.g. a stale bookmark or back-button nav — so skip the form.
+  useEffect(() => {
+    if (!sessionLoading && profile) {
+      router.replace(redirectTo)
+    }
+  }, [sessionLoading, profile, redirectTo, router])
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
   const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request')
@@ -109,6 +117,14 @@ function LoginContent() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (sessionLoading || profile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    )
   }
 
   return (

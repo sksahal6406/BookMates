@@ -29,7 +29,8 @@ export async function POST(
         recipient.email,
         transaction.book.title,
         proposer.name ?? proposer.email,
-        input.place
+        input.place,
+        isOwner ? "borrower" : "owner"
       ).catch((err) => console.error("Failed to send meetup proposed email:", err))
     }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { useSession } from '@/components/auth/SessionProvider'
@@ -38,7 +39,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
-        <span className="font-display text-lg font-semibold">BookMates</span>
+        <Link href="/shelf" className="font-display text-lg font-semibold">
+          BookMates
+        </Link>
         <button
           type="button"
           onClick={() => setOpen(true)}

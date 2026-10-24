@@ -32,7 +32,7 @@ const SERIF_STACK = "Georgia,'Times New Roman',serif"
  */
 export function renderEmailLayout(bodyHtml: string): string {
   return `
-<div style="background-color:#faf6ee;padding:40px 16px;font-family:${SANS_STACK};">
+<div style="background-color:#faf6ee;padding:12px 8px;font-family:${SANS_STACK};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;">
     <tr>
       <td align="center" style="padding-bottom:24px;">
@@ -40,7 +40,7 @@ export function renderEmailLayout(bodyHtml: string): string {
       </td>
     </tr>
     <tr>
-      <td style="background-color:#ffffff;border:1px solid #e6dac4;border-radius:20px;padding:36px 32px;">
+      <td style="background-color:#ffffff;border:1px solid #e6dac4;border-radius:20px;padding:20px 20px;">
         ${bodyHtml}
       </td>
     </tr>
@@ -54,7 +54,7 @@ export function renderEmailLayout(bodyHtml: string): string {
 }
 
 /** A touch target that still renders as a plain underlined link if a client strips styles. */
-function renderButton(label: string, url: string): string {
+export function renderButton(label: string, url: string): string {
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
       <tr>
