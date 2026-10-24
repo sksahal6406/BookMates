@@ -38,22 +38,25 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_IN',
     siteName: 'BookMates',
-    // TODO: drop /public/og-image.png (1200x630) and uncomment once the asset exists.
-    // images: ['/og-image.png'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'BookMates — Share stories, not shelves',
     description: 'Find and borrow books from neighbors in Ahmedabad.',
-    // TODO: same asset as openGraph.images above.
-    // images: ['/og-image.png'],
   },
-  // TODO: add src/app/icon.(png|svg) and src/app/apple-icon.png once final
-  // favicon artwork is ready — Next picks them up automatically, no metadata needed.
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/site.webmanifest',
 }
 
 export const viewport: Viewport = {
-  themeColor: '#1a1a2e',
+  themeColor: '#FBF8F1',
   width: 'device-width',
   initialScale: 1,
 }
