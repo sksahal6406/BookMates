@@ -46,6 +46,14 @@ export interface NearbyBooksResponse {
   hasMore: boolean
 }
 
+/** A map viewport, in degrees. */
+export interface MapBounds {
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
 export interface DiscoverFilters {
   genre?: string
   language?: string

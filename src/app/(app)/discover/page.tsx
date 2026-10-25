@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { AlertCircle, List, Map as MapIcon, Pencil, Search, SlidersHorizontal, X } from 'lucide-react'
 import { DEFAULT_RADIUS, RADIUS_OPTIONS, type RadiusMeters } from '@/lib/geo/constants'
 import { useUserLocation } from '@/hooks/use-user-location'
-import { useNearbyBooks } from '@/lib/discover/use-nearby-books'
-import type { DiscoverFilters, NearbyBook } from '@/lib/discover/types'
+import { useMapBooks, useNearbyBooks } from '@/lib/discover/use-nearby-books'
+import type { DiscoverFilters, MapBounds, NearbyBook } from '@/lib/discover/types'
 import { LocationGate } from '@/components/discover/LocationGate'
 import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
 import { RadiusChips } from '@/components/discover/RadiusChips'
@@ -15,6 +15,7 @@ import { BookCard, BookCardSkeleton } from '@/components/discover/BookCard'
 import { DiscoverMap } from '@/components/discover/DiscoverMap'
 
 const SEARCH_DEBOUNCE_MS = 350
+const VIEWPORT_DEBOUNCE_MS = 300
 
 export default function DiscoverPage() {
   const { location, status, error, areaLabel, requestDeviceLocation, setManualLocation } =
@@ -27,6 +28,7 @@ export default function DiscoverPage() {
   const [showFilters, setShowFilters] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
   const [selected, setSelected] = useState<NearbyBook | null>(null)
+  const [viewport, setViewport] = useState<MapBounds | null>(null)
 
   // Debounce typing so each keystroke isn't a request.
   useEffect(() => {
@@ -36,8 +38,28 @@ export default function DiscoverPage() {
     return () => clearTimeout(timer)
   }, [searchInput])
 
+  // Debounced so a drag-then-zoom settles into one viewport request.
+  const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const handleViewportChange = useCallback((bounds: MapBounds) => {
+    if (viewportTimer.current) clearTimeout(viewportTimer.current)
+    viewportTimer.current = setTimeout(() => setViewport(bounds), VIEWPORT_DEBOUNCE_MS)
+  }, [])
+  useEffect(
+    () => () => {
+      if (viewportTimer.current) clearTimeout(viewportTimer.current)
+    },
+    []
+  )
+
   const query = useNearbyBooks(location, radius, filters)
-  const books = query.data?.books ?? []
+  const books = useMemo(() => query.data?.books ?? [], [query.data])
+  // Inside the circle the map shows exactly what the list does; books from
+  // places the user has panned to beyond it are added on top.
+  const outsideBooks = useMapBooks(location, radius, filters, viewport, view === 'map')
+  const mapBooks = useMemo(() => {
+    const ids = new Set(books.map((b) => b.id))
+    return [...books, ...outsideBooks.filter((b) => !ids.has(b.id))]
+  }, [books, outsideBooks])
   const activeFilterCount = countActiveFilters(filters)
 
   const widerRadii = useMemo(
@@ -179,7 +201,8 @@ export default function DiscoverPage() {
           <DiscoverMap
             center={location}
             radiusMeters={radius}
-            books={books}
+            books={mapBooks}
+            onViewportChange={handleViewportChange}
             selectedId={selected?.id ?? null}
             onSelect={setSelected}
           />
