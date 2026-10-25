@@ -6,8 +6,8 @@ import { prisma } from "@/lib/prisma/client"
 import { getSessionUser } from "@/lib/auth/session"
 import { boundingBox, distanceKm, type LatLng } from "@/lib/geo/distance"
 import { FUZZ_MAX_SHIFT_METERS, fuzzLocation } from "@/lib/geo/fuzz"
-import { DEFAULT_RADIUS } from "@/lib/geo/constants"
-import type { NearbyBook } from "@/lib/discover/types"
+import { DEFAULT_RADIUS, METERS_PER_DEG_LAT, degreesPerMeterLongitude } from "@/lib/geo/constants"
+import type { MapBounds, NearbyBook } from "@/lib/discover/types"
 import { HttpError } from "@/lib/api/http-error"
 import { MIN_POINTS_TO_BORROW } from "@/lib/points/rules"
 import { assertEmailVerified } from "@/lib/auth/verification-gate"
@@ -34,6 +34,12 @@ export interface NearbyBooksParams {
   latitude: number
   longitude: number
   radiusMeters?: number
+  /**
+   * Map viewport, for when the user pans past their search circle. When set,
+   * the query is "only what's on screen": `radiusMeters` is not applied, and
+   * the schema caps how large a viewport can be so it can't sweep the table.
+   */
+  bounds?: MapBounds
   genre?: string
   language?: string
   condition?: BookCondition
@@ -99,6 +105,7 @@ export async function getNearbyBooks(
     latitude,
     longitude,
     radiusMeters = DEFAULT_RADIUS,
+    bounds,
     genre,
     language,
     condition,
@@ -113,7 +120,14 @@ export async function getNearbyBooks(
 
   // Pad the box by the most a pin can shift when snapped, so a book that
   // snaps *into* range isn't filtered out before the distance pass.
-  const box = boundingBox(viewer, radiusMeters + FUZZ_MAX_SHIFT_METERS)
+  const box = bounds
+    ? {
+        minLatitude: bounds.south - FUZZ_MAX_SHIFT_METERS / METERS_PER_DEG_LAT,
+        maxLatitude: bounds.north + FUZZ_MAX_SHIFT_METERS / METERS_PER_DEG_LAT,
+        minLongitude: bounds.west - FUZZ_MAX_SHIFT_METERS * degreesPerMeterLongitude(viewer.latitude),
+        maxLongitude: bounds.east + FUZZ_MAX_SHIFT_METERS * degreesPerMeterLongitude(viewer.latitude),
+      }
+    : boundingBox(viewer, radiusMeters + FUZZ_MAX_SHIFT_METERS)
 
   const candidates = await prisma.book.findMany({
     where: {
@@ -147,7 +161,14 @@ export async function getNearbyBooks(
 
   const inRange = candidates
     .map((book) => toNearbyBook(book, viewer))
-    .filter((book) => book.distanceKm * 1000 <= radiusMeters)
+    .filter((book) =>
+      bounds
+        ? book.latitude >= bounds.south &&
+          book.latitude <= bounds.north &&
+          book.longitude >= bounds.west &&
+          book.longitude <= bounds.east
+        : book.distanceKm * 1000 <= radiusMeters
+    )
     .sort((a, b) => a.distanceKm - b.distanceKm)
 
   return {
