@@ -1,13 +1,16 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { BookOpen, Camera, Check, Library, MapPin, Pencil, ShieldCheck, Star, X } from 'lucide-react'
+import { BookOpen, Camera, Check, Copy, Library, MapPin, Pencil, ShieldCheck, Star, Users, X } from 'lucide-react'
 import { useSession } from '@/components/auth/SessionProvider'
 import { useUserLocation } from '@/hooks/use-user-location'
 import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
+import { REFERRAL_POINTS } from '@/lib/referral/rules'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30'
+
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
 
 export default function ProfilePage() {
   const { profile, refreshProfile } = useSession()
@@ -22,8 +25,11 @@ export default function ProfilePage() {
   const [showPicker, setShowPicker] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
 
   if (!profile) return null
+
+  const referralLink = `${APP_URL}/auth/signup?ref=${profile.referralCode}`
 
   const avatarPreview = avatarFile
     ? URL.createObjectURL(avatarFile)
@@ -241,6 +247,44 @@ export default function ProfilePage() {
             Change
           </button>
         </p>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-display flex items-center gap-1.5 text-lg font-semibold text-foreground">
+          <Users className="h-4 w-4 text-primary" aria-hidden />
+          Invite friends
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Share your link — you both get {REFERRAL_POINTS} points once they list their first book.
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <input
+            readOnly
+            value={referralLink}
+            onFocus={(e) => e.target.select()}
+            className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard
+                .writeText(referralLink)
+                .then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2000)
+                })
+                .catch(() => {})
+            }}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-secondary" aria-hidden />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
       </div>
 
       {showPicker && (

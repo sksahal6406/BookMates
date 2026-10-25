@@ -113,6 +113,17 @@ model UserProfile {
   // coordinates — see src/lib/geo/fuzz.ts for the privacy rules.
   areaLabel      String?   @map("area_label")
   locationUpdatedAt DateTime? @map("location_updated_at")
+  // Short shareable code — see src/lib/referral/code.ts for generation.
+  referralCode   String    @unique @map("referral_code")
+  // Who referred this user, captured at signup. `referredById` is nulled if
+  // that account is later deleted (onDelete: SetNull) — the referee keeps
+  // their own account either way, they just stop being eligible for the
+  // referral payout if it hasn't happened yet.
+  referredById   String?   @map("referred_by_id")
+  // Set once the referral payout has been made (on this user's first book
+  // listing) — the idempotency guard that stops it firing twice. See
+  // src/lib/api/books.ts.
+  referralRewardedAt DateTime? @map("referral_rewarded_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
@@ -125,6 +136,8 @@ model UserProfile {
   refreshTokens        RefreshToken[]
   verificationTokens   VerificationToken[]
   feedback             Feedback[]
+  referredBy     UserProfile?  @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals      UserProfile[] @relation("Referrals")
 
   @@map("user_profiles")
 }
