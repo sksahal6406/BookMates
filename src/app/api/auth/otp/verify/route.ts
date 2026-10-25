@@ -10,6 +10,8 @@ import { toPublicUser } from "@/lib/auth/serialize"
 import { handleApiError } from "@/lib/api/http-error"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
 import { logEvent } from "@/lib/events/log"
+import { generateReferralCode } from "@/lib/referral/code"
+import { resolveReferrer } from "@/lib/referral/resolve"
 
 // PRD §5.4 — every new account starts with this many points. Kept in sync
 // with the password-signup route (src/app/api/auth/signup/route.ts).
@@ -21,6 +23,7 @@ const otpVerifySchema = z
     code: z.string().length(6, "Code must be 6 digits"),
     purpose: z.enum(["register", "login"]),
     name: z.string().min(2).max(100).optional(),
+    referralCode: z.string().max(20).optional(),
   })
   .refine((data) => data.purpose !== "register" || Boolean(data.name), {
     message: "Name is required to register",
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
     // Per-code guess limits live in verifyEmailOtp; this is the per-caller one.
     await rateLimit("otp-verify-ip", clientIp(request), 20, 15 * 60)
     const body = await request.json()
-    const { email, code, purpose, name } = otpVerifySchema.parse(body)
+    const { email, code, purpose, name, referralCode } = otpVerifySchema.parse(body)
 
     const valid = await verifyEmailOtp(email, purpose, code)
     if (!valid) {
@@ -52,9 +55,20 @@ export async function POST(request: NextRequest) {
       if (profile) {
         return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 })
       }
+      const [newReferralCode, referredById] = await Promise.all([
+        generateReferralCode(),
+        resolveReferrer(referralCode, email),
+      ])
       profile = await prisma.$transaction(async (tx) => {
         const created = await tx.userProfile.create({
-          data: { email, name, emailVerified: true, pointsBalance: WELCOME_POINTS },
+          data: {
+            email,
+            name,
+            emailVerified: true,
+            pointsBalance: WELCOME_POINTS,
+            referralCode: newReferralCode,
+            referredById,
+          },
         })
         await tx.pointsLedger.create({
           data: { userId: created.id, amount: WELCOME_POINTS, reason: "welcome" },

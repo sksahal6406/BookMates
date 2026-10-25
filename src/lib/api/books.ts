@@ -19,6 +19,7 @@ import {
   REQUEST_EXPIRY_DAYS,
 } from "@/lib/transactions/constants"
 import { logEvent } from "@/lib/events/log"
+import { maybeAwardReferralBonus } from "@/lib/referral/award"
 import type { Book, Transaction, BookCondition, PointsReason, Prisma, Review, UserProfile } from "@prisma/client"
 
 export type TransactionWithParties = Transaction & {
@@ -213,7 +214,11 @@ export async function createBook(
 ): Promise<Book> {
   const userId = await requireSessionUserId()
   await assertEmailVerified(userId)
-  const created = await prisma.book.create({ data: { ...book, ownerId: userId } })
+  const created = await prisma.$transaction(async (tx) => {
+    const created = await tx.book.create({ data: { ...book, ownerId: userId } })
+    await maybeAwardReferralBonus(tx, userId, created.id)
+    return created
+  })
   await logEvent(prisma, {
     actorId: userId,
     entityType: "book",

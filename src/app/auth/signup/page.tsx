@@ -1,15 +1,134 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { useToast } from '@/hooks/use-toast'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { useSession } from '@/components/auth/SessionProvider'
 
-export default function SignupPage() {
+// Carries a `?ref=CODE` link across the two-step OTP flow and page refreshes
+// — the code is only consumed server-side once, at account creation.
+const REFERRAL_STORAGE_KEY = 'bookmates:referralCode'
+
+function readInitialReferralCode(searchParams: ReturnType<typeof useSearchParams>): string {
+  const fromUrl = searchParams.get('ref')
+  try {
+    if (fromUrl) {
+      window.localStorage.setItem(REFERRAL_STORAGE_KEY, fromUrl)
+      return fromUrl
+    }
+    return window.localStorage.getItem(REFERRAL_STORAGE_KEY) ?? ''
+  } catch {
+    return fromUrl ?? ''
+  }
+}
+
+/**
+ * Optional, collapsed by default — most signups arrive via a `?ref=` link
+ * and never need to see this. Pre-filled and left expanded when a code was
+ * already captured from the URL/localStorage, both as visible confirmation
+ * it was picked up and so it stays editable (e.g. a wrong/stale one).
+ */
+function ReferralCodeField({
+  value,
+  onChange,
+  expanded,
+  onExpand,
+  disabled,
+  idPrefix,
+}: {
+  value: string
+  onChange: (value: string) => void
+  expanded: boolean
+  onExpand: () => void
+  disabled: boolean
+  idPrefix: string
+}) {
+  const [status, setStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
+  const [referrerName, setReferrerName] = useState<string | null>(null)
+
+  // Debounced check against /api/referral/validate — tells the user before
+  // they submit whether a typed code is real, without ever blocking signup
+  // on it (an unrecognized code still just means no referral gets attached).
+  useEffect(() => {
+    if (!expanded) return
+    const trimmed = value.trim()
+    if (!trimmed) return // render guard below hides stale status while empty
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      setStatus('checking')
+      fetch(`/api/referral/validate?code=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
+        .then((res) => res.json())
+        .then((data: { valid: boolean; referrerName?: string | null }) => {
+          setStatus(data.valid ? 'valid' : 'invalid')
+          setReferrerName(data.valid ? data.referrerName ?? null : null)
+        })
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setStatus('idle')
+        })
+    }, 450)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [value, expanded])
+
+  const trimmedValue = value.trim()
+
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        className="text-sm font-medium text-primary hover:text-accent"
+      >
+        Have a referral code?
+      </button>
+    )
+  }
+
+  return (
+    <div>
+      <label htmlFor={`${idPrefix}-referral`} className="block text-sm font-medium text-foreground mb-1.5">
+        Referral code <span className="font-normal text-muted-foreground">(optional)</span>
+      </label>
+      <input
+        id={`${idPrefix}-referral`}
+        name="referralCode"
+        type="text"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value.toUpperCase())}
+        className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow placeholder:text-muted-foreground tracking-wider"
+        placeholder="e.g. 8M8JW7ZW"
+        maxLength={20}
+        disabled={disabled}
+      />
+      {trimmedValue && status === 'checking' && (
+        <p className="mt-1 text-xs text-muted-foreground">Checking…</p>
+      )}
+      {trimmedValue && status === 'valid' && (
+        <p className="mt-1 text-xs text-secondary">
+          ✓ {referrerName ? `Referred by ${referrerName}` : 'Valid code'} — you&apos;ll both earn points once you
+          list your first book
+        </p>
+      )}
+      {trimmedValue && status === 'invalid' && (
+        <p className="mt-1 text-xs text-accent">
+          We couldn&apos;t find that code — double check it, or leave it blank
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SignupContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { addToast } = useToast()
   const { profile, loading: sessionLoading } = useSession()
 
@@ -19,6 +138,9 @@ export default function SignupPage() {
       router.replace('/shelf')
     }
   }, [sessionLoading, profile, router])
+
+  const [referralCode, setReferralCode] = useState(() => readInitialReferralCode(searchParams))
+  const [showReferralField, setShowReferralField] = useState(referralCode.length > 0)
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
   const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request')
@@ -61,11 +183,16 @@ export default function SignupPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, referralCode: referralCode || undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Signup failed')
 
+      try {
+        window.localStorage.removeItem(REFERRAL_STORAGE_KEY)
+      } catch {
+        // ignore — best-effort cleanup only
+      }
       addToast({
         title: 'Account created!',
         description: 'Check your email to verify your account',
@@ -116,11 +243,16 @@ export default function SignupPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, code, purpose: 'register', name }),
+        body: JSON.stringify({ email, code, purpose: 'register', name, referralCode: referralCode || undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Invalid or expired code')
 
+      try {
+        window.localStorage.removeItem(REFERRAL_STORAGE_KEY)
+      } catch {
+        // ignore — best-effort cleanup only
+      }
       addToast({ title: 'Account created!', description: 'Welcome to BookMates', variant: 'success' })
       router.push('/shelf')
     } catch (err: unknown) {
@@ -267,6 +399,15 @@ export default function SignupPage() {
                 />
               </div>
 
+              <ReferralCodeField
+                idPrefix="password"
+                value={referralCode}
+                onChange={setReferralCode}
+                expanded={showReferralField}
+                onExpand={() => setShowReferralField(true)}
+                disabled={loading}
+              />
+
               <button
                 type="submit"
                 disabled={loading}
@@ -318,6 +459,15 @@ export default function SignupPage() {
                   disabled={loading}
                 />
               </div>
+
+              <ReferralCodeField
+                idPrefix="otp"
+                value={referralCode}
+                onChange={setReferralCode}
+                expanded={showReferralField}
+                onExpand={() => setShowReferralField(true)}
+                disabled={loading}
+              />
 
               <button
                 type="submit"
@@ -396,5 +546,13 @@ export default function SignupPage() {
         </p>
       </div>
     </div>
+  )
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>}>
+      <SignupContent />
+    </Suspense>
   )
 }
