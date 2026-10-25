@@ -61,7 +61,7 @@ export const OWNER_CANCEL_PENALTY_POINTS = 20
 
 /**
  * A `requested` loan the owner never responds to is auto-cancelled (full
- * cancelled) after this long, so a borrower isn't left waiting on an owner
- * who's gone quiet. See expireStaleRequests() in lib/api/books.ts.
+ * refund) after this long, so a borrower's deposit can't stay held hostage to
+ * an owner who's gone quiet. See expireStaleRequests() in lib/api/books.ts.
  */
 export const REQUEST_EXPIRY_DAYS = 7
