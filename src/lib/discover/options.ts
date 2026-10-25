@@ -14,6 +14,7 @@ export const GENRE_OPTIONS = [
   'Poetry',
   'Children',
   'Textbook',
+  'Others',
 ] as const
 
 export const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Gujarati', 'Marathi'] as const
