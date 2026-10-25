@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { getSessionUser } from "@/lib/auth/session"
 import { getBookById, getNearbyBookById, updateBook, deleteBook, uploadBookPhotos } from "@/lib/api/books"
-import { bookFieldsSchema } from "@/lib/books/schema"
+import { bookUpdateFieldsSchema } from "@/lib/books/schema"
 import { handleApiError, HttpError } from "@/lib/api/http-error"
 import { MAX_BOOK_PHOTOS } from "@/lib/uploads/constants"
 
@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/books/
     const availabilityRaw = formData.get("availability")
     if (availabilityRaw) raw.availability = JSON.parse(String(availabilityRaw))
 
-    const parsed = bookFieldsSchema.partial().parse(raw)
+    const parsed = bookUpdateFieldsSchema.partial().parse(raw)
 
     const keptPhotos = JSON.parse(String(formData.get("existingPhotos") ?? "[]")) as string[]
     const newPhotoFiles = formData

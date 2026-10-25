@@ -6,6 +6,7 @@ import type { Book, BookCondition } from '@prisma/client'
 import { CONDITION_LABELS } from '@/lib/discover/types'
 import { GENRE_OPTIONS, LANGUAGE_OPTIONS } from '@/lib/discover/options'
 import { MAX_DEPOSIT_POINTS, MIN_DEPOSIT_POINTS } from '@/lib/points/rules'
+import { ADDABLE_BOOK_CONDITIONS, DEPOSIT_STEP, MAX_BORROW_DAYS, MIN_BORROW_DAYS } from '@/lib/books/schema'
 import { MAX_BOOK_PHOTOS } from '@/lib/uploads/constants'
 import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
 import { reverseGeocode } from '@/lib/geo/reverse-geocode'
@@ -37,6 +38,12 @@ function isAvailability(value: unknown): value is Availability {
   )
 }
 
+/** The only deposit amounts a new/edited listing can choose from. */
+const DEPOSIT_OPTIONS: number[] = []
+for (let points = MIN_DEPOSIT_POINTS; points <= MAX_DEPOSIT_POINTS; points += DEPOSIT_STEP) {
+  DEPOSIT_OPTIONS.push(points)
+}
+
 export function BookForm({
   initial,
   onSubmit,
@@ -55,9 +62,22 @@ export function BookForm({
   const [condition, setCondition] = useState<BookCondition>(initial?.condition ?? 'good')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [depositPoints, setDepositPoints] = useState(String(initial?.depositPoints ?? MIN_DEPOSIT_POINTS))
-  const [depositError, setDepositError] = useState<string | null>(null)
-  const depositOverflowedRef = useRef(false)
   const [maxBorrowDays, setMaxBorrowDays] = useState(String(initial?.maxBorrowDays ?? 14))
+  const [borrowDaysError, setBorrowDaysError] = useState<string | null>(null)
+  const borrowDaysOverflowedRef = useRef(false)
+  // A book listed before these rules tightened can carry a retired condition,
+  // an off-step deposit, or a longer borrow window — grandfather that single
+  // value into its own field's options instead of silently swapping it out
+  // from under the owner the next time they save an unrelated edit.
+  const conditionOptions: BookCondition[] =
+    initial && !(ADDABLE_BOOK_CONDITIONS as readonly string[]).includes(initial.condition)
+      ? [initial.condition, ...ADDABLE_BOOK_CONDITIONS]
+      : [...ADDABLE_BOOK_CONDITIONS]
+  const depositOptions =
+    initial && !DEPOSIT_OPTIONS.includes(initial.depositPoints)
+      ? [...DEPOSIT_OPTIONS, initial.depositPoints].sort((a, b) => a - b)
+      : DEPOSIT_OPTIONS
+  const borrowDaysCeiling = Math.max(MAX_BORROW_DAYS, initial?.maxBorrowDays ?? 0)
   const [availability, setAvailability] = useState<Availability>(
     isAvailability(initial?.availability) ? initial.availability : { type: 'always' }
   )
@@ -72,29 +92,29 @@ export function BookForm({
   const [showPicker, setShowPicker] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function handleDepositChange(raw: string) {
+  function handleBorrowDaysChange(raw: string) {
     if (raw === '') {
-      depositOverflowedRef.current = false
-      setDepositPoints('')
+      borrowDaysOverflowedRef.current = false
+      setMaxBorrowDays('')
       return
     }
 
     const num = Number(raw)
     if (Number.isNaN(num)) return
 
-    if (num > MAX_DEPOSIT_POINTS) {
-      depositOverflowedRef.current = true
-      setDepositPoints(String(MAX_DEPOSIT_POINTS))
+    if (num > borrowDaysCeiling) {
+      borrowDaysOverflowedRef.current = true
+      setMaxBorrowDays(String(borrowDaysCeiling))
       return
     }
 
-    depositOverflowedRef.current = false
-    setDepositPoints(raw)
+    borrowDaysOverflowedRef.current = false
+    setMaxBorrowDays(raw)
   }
 
-  function handleDepositBlur() {
-    setDepositError(
-      depositOverflowedRef.current ? `Deposit cannot exceed ${MAX_DEPOSIT_POINTS} points.` : null
+  function handleBorrowDaysBlur() {
+    setBorrowDaysError(
+      borrowDaysOverflowedRef.current ? `Max borrow length can't exceed ${borrowDaysCeiling} days.` : null
     )
   }
 
@@ -230,7 +250,7 @@ export function BookForm({
             value={condition}
             onChange={(e) => setCondition(e.target.value as BookCondition)}
           >
-            {(Object.keys(CONDITION_LABELS) as BookCondition[]).map((key) => (
+            {conditionOptions.map((key) => (
               <option key={key} value={key}>
                 {CONDITION_LABELS[key]}
               </option>
@@ -254,33 +274,36 @@ export function BookForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-muted-foreground">
-            Deposit ({MIN_DEPOSIT_POINTS}–{MAX_DEPOSIT_POINTS} points)
+            Deposit ({MIN_DEPOSIT_POINTS}–{MAX_DEPOSIT_POINTS} points, steps of {DEPOSIT_STEP})
+          </span>
+          <select
+            className={inputClass}
+            value={depositPoints}
+            onChange={(e) => setDepositPoints(e.target.value)}
+          >
+            {depositOptions.map((points) => (
+              <option key={points} value={points}>
+                {points}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+            Max borrow days ({MIN_BORROW_DAYS}–{MAX_BORROW_DAYS})
           </span>
           <input
             type="number"
-            min={MIN_DEPOSIT_POINTS}
-            max={MAX_DEPOSIT_POINTS}
-            inputMode="numeric"
-            className={inputClass}
-            value={depositPoints}
-            onChange={(e) => handleDepositChange(e.target.value)}
-            onBlur={handleDepositBlur}
-            required
-          />
-          {depositError && <p className="mt-1 text-xs text-accent">{depositError}</p>}
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted-foreground">Max borrow days</span>
-          <input
-            type="number"
-            min={1}
-            max={90}
+            min={MIN_BORROW_DAYS}
+            max={borrowDaysCeiling}
             inputMode="numeric"
             className={inputClass}
             value={maxBorrowDays}
-            onChange={(e) => setMaxBorrowDays(e.target.value)}
+            onChange={(e) => handleBorrowDaysChange(e.target.value)}
+            onBlur={handleBorrowDaysBlur}
             required
           />
+          {borrowDaysError && <p className="mt-1 text-xs text-accent">{borrowDaysError}</p>}
         </label>
       </div>
 
