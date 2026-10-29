@@ -5,12 +5,13 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Coins, LogOut, MessageCircle } from 'lucide-react'
 import clsx from 'clsx'
 import { useSession } from '@/components/auth/SessionProvider'
-import { NAV_GROUPS } from './nav'
+import { ADMIN_NAV_GROUP, NAV_GROUPS } from './nav'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const router = useRouter()
   const { profile, signOut } = useSession()
+  const navGroups = profile?.isAdmin ? [...NAV_GROUPS, ADMIN_NAV_GROUP] : NAV_GROUPS
 
   const displayName = profile?.name || profile?.email?.split('@')[0] || 'Reader'
   const initial = displayName.charAt(0).toUpperCase()
@@ -44,7 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-4 pb-4">
-        {NAV_GROUPS.map((group, i) => (
+        {navGroups.map((group, i) => (
           <div key={group.heading ?? i}>
             {group.heading && (
               <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">

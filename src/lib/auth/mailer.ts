@@ -11,10 +11,10 @@ const transport = nodemailer.createTransport({
 
 const FROM = process.env.SMTP_FROM ?? "BookMates <no-reply@bookmates.local>"
 
-export async function sendEmail(to: string, subject: string, html: string) {
+export async function sendEmail(to: string, subject: string, html: string, replyTo?: string) {
   console.log(`[mailer] sending "${subject}" to ${to} via ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`)
   try {
-    const info = await transport.sendMail({ from: FROM, to, subject, html })
+    const info = await transport.sendMail({ from: FROM, to, subject, html, replyTo })
     console.log(`[mailer] sent "${subject}" to ${to} — messageId=${info.messageId} response=${info.response}`)
   } catch (err) {
     console.error(`[mailer] FAILED sending "${subject}" to ${to}:`, err)
@@ -314,6 +314,43 @@ export async function sendOtpEmail(email: string, code: string, purpose: "regist
     </table>`
 
   await sendEmail(email, subject, renderEmailLayout(body))
+}
+
+/**
+ * Relays a reader's message to an author without exposing the author's
+ * email to the reader — the reader's address goes on `replyTo` instead, so
+ * the author can hit reply directly. See sendAuthorContactMessage in
+ * src/lib/api/authors.ts, the only caller.
+ */
+export async function sendAuthorContactRelay(
+  authorEmail: string,
+  authorName: string,
+  fromName: string,
+  fromEmail: string,
+  message: string
+) {
+  const body = `
+    <h1 style="margin:0 0 4px;font-family:${SERIF_STACK};font-size:20px;font-weight:700;color:#201c16;">
+      A reader reached out to you, ${authorName}
+    </h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b6154;">
+      Someone found your Ahmedabad Authors profile on BookMates.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;vertical-align:top;">From</td>
+        <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${fromName}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;font-size:13px;color:#6b6154;width:80px;vertical-align:top;">Message</td>
+        <td style="padding:6px 0;font-size:14px;color:#201c16;font-weight:600;">${message.replace(/\n/g, "<br/>")}</td>
+      </tr>
+    </table>
+    <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#6b6154;">
+      Just reply to this email to write back to ${fromName} directly.
+    </p>`
+
+  await sendEmail(authorEmail, `A reader reached out via your BookMates author page`, renderEmailLayout(body), fromEmail)
 }
 
 const FEEDBACK_TYPE_LABELS: Record<"bug" | "suggestion" | "other", string> = {
