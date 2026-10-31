@@ -1,9 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useSession } from '@/components/auth/SessionProvider'
 import { useMyAuthor } from '@/lib/authors/use-author'
 import { AuthorProfileEditor } from '@/components/author/AuthorProfileEditor'
+import { AuthorProfileCard } from '@/components/author/AuthorProfileCard'
 import { WorksManager } from '@/components/author/WorksManager'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -16,6 +18,7 @@ const STATUS_LABELS: Record<string, string> = {
 export default function AuthorDashboardPage() {
   const { profile } = useSession()
   const query = useMyAuthor()
+  const [editing, setEditing] = useState(false)
 
   if (!profile) return null
 
@@ -66,7 +69,15 @@ export default function AuthorDashboardPage() {
         )}
       </header>
 
-      <AuthorProfileEditor author={author} />
+      {author.status === 'approved' && !editing ? (
+        <AuthorProfileCard author={author} onEdit={() => setEditing(true)} />
+      ) : (
+        <AuthorProfileEditor
+          author={author}
+          onSaved={() => setEditing(false)}
+          onCancel={author.status === 'approved' ? () => setEditing(false) : undefined}
+        />
+      )}
       <WorksManager works={author.works} />
     </div>
   )

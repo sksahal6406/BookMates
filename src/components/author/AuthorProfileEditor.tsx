@@ -16,7 +16,17 @@ const chipClass = (active: boolean) =>
       : 'border-border bg-card text-muted-foreground hover:text-foreground'
   }`
 
-export function AuthorProfileEditor({ author }: { author: Author }) {
+export function AuthorProfileEditor({
+  author,
+  onSaved,
+  onCancel,
+}: {
+  author: Author
+  /** Called after a successful save — the dashboard uses this to switch back to the read-only card. */
+  onSaved?: () => void
+  /** Only shown when provided — lets the caller dismiss the form without saving (e.g. back to the card). */
+  onCancel?: () => void
+}) {
   const [displayName, setDisplayName] = useState(author.displayName)
   const [bio, setBio] = useState(author.bio ?? '')
   const [area, setArea] = useState(author.area ?? '')
@@ -44,7 +54,12 @@ export function AuthorProfileEditor({ author }: { author: Author }) {
     genres.forEach((g) => formData.append('genres', g))
     if (photo) formData.set('photo', photo)
 
-    update.mutate(formData, { onSuccess: () => setSaved(true) })
+    update.mutate(formData, {
+      onSuccess: () => {
+        setSaved(true)
+        onSaved?.()
+      },
+    })
   }
 
   return (
@@ -113,13 +128,24 @@ export function AuthorProfileEditor({ author }: { author: Author }) {
       {update.isError && <p className="text-sm text-accent">{(update.error as Error).message}</p>}
       {saved && !update.isError && <p className="text-sm text-secondary">Saved.</p>}
 
-      <button
-        type="submit"
-        disabled={update.isPending}
-        className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-accent disabled:opacity-50"
-      >
-        {update.isPending ? 'Saving…' : 'Save changes'}
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={update.isPending}
+          className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-accent disabled:opacity-50"
+        >
+          {update.isPending ? 'Saving…' : 'Save changes'}
+        </button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   )
 }
