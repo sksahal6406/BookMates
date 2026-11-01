@@ -30,6 +30,12 @@ export default function robots(): MetadataRoute.Robots {
         "/lending",
         "/points",
         "/profile",
+        // Author's own dashboard and the admin console — session-scoped, like
+        // the rest of the app shell above. The public directory/profile pages
+        // at /authors are deliberately NOT listed here — they're meant to be
+        // indexed (see sitemap.ts).
+        "/author",
+        "/admin",
         // Legacy static mock page, not the real catalog — never indexable.
         "/books",
       ],

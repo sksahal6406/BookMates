@@ -5,6 +5,8 @@ import {
   LayoutDashboard,
   Library,
   Coins,
+  PenSquare,
+  ShieldCheck,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -43,6 +45,18 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/points', label: 'Points & History', icon: Coins },
       { href: '/profile', label: 'Profile', icon: UserRound },
+      { href: '/author', label: 'Author Profile', icon: PenSquare },
     ],
   },
 ]
+
+/** Admin-only nav group, appended when the signed-in user's isAdmin is true.
+ * Cosmetic only — the real gate is requireAdmin() server-side on every
+ * /api/admin/* route (see src/lib/auth/admin.ts). */
+export const ADMIN_NAV_GROUP: NavGroup = {
+  heading: 'Admin',
+  items: [
+    { href: '/admin/authors', label: 'Authors', icon: ShieldCheck },
+    { href: '/admin/messages', label: 'Contact Messages', icon: ShieldCheck },
+  ],
+}
