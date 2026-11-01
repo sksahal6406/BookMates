@@ -13,14 +13,16 @@ export function DirectoryFilters({
   language,
   genre,
   type,
+  basePath = '/authors',
 }: {
   q?: string
   language?: string
   genre?: string
   type?: string
+  basePath?: string
 }) {
   return (
-    <form action="/authors" method="get" className="grid gap-3 sm:grid-cols-4">
+    <form action={basePath} method="get" className="grid gap-3 sm:grid-cols-4">
       <input
         type="text"
         name="q"
@@ -29,7 +31,7 @@ export function DirectoryFilters({
         className={`${selectClass} sm:col-span-2`}
       />
       <select name="language" defaultValue={language ?? ''} className={selectClass}>
-        <option value="">Any language</option>
+        <option value="">Language</option>
         {LANGUAGE_OPTIONS.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -37,7 +39,7 @@ export function DirectoryFilters({
         ))}
       </select>
       <select name="genre" defaultValue={genre ?? ''} className={selectClass}>
-        <option value="">Any genre</option>
+        <option value="">Genre</option>
         {GENRE_OPTIONS.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -45,7 +47,7 @@ export function DirectoryFilters({
         ))}
       </select>
       <select name="type" defaultValue={type ?? ''} className={`${selectClass} sm:col-span-2`}>
-        <option value="">Any type of work</option>
+        <option value="">Type of Work</option>
         {WORK_TYPE_OPTIONS.map((option) => (
           <option key={option} value={option}>
             {WORK_TYPE_LABELS[option]}

@@ -18,7 +18,7 @@ export const GENRE_OPTIONS = [
   'Others',
 ] as const
 
-export const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Gujarati', 'Marathi'] as const
+export const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Gujarati'] as const
 
 export const WORK_TYPE_OPTIONS = ['book', 'article', 'poem', 'story', 'other'] as const
 

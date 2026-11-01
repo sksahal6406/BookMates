@@ -1,10 +1,16 @@
 import Link from 'next/link'
 import type { Author, Work } from '@prisma/client'
 
-export function AuthorCard({ author }: { author: Author & { works: Work[] } }) {
+export function AuthorCard({
+  author,
+  basePath = '/authors',
+}: {
+  author: Author & { works: Work[] }
+  basePath?: string
+}) {
   return (
     <Link
-      href={`/authors/${author.slug}`}
+      href={`${basePath}/${author.slug}`}
       className="block rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary"
     >
       <div className="flex items-center gap-3">

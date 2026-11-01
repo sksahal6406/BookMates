@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Compass,
+  Feather,
   HandHeart,
   LayoutDashboard,
   Library,
@@ -41,11 +42,18 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    heading: 'Authors',
+    items: [
+      // /browse-authors is the in-shell view; /authors is the public marketing directory.
+      { href: '/browse-authors', label: 'Browse Authors', icon: Feather },
+      { href: '/author', label: 'Author Profile', icon: PenSquare },
+    ],
+  },
+  {
     heading: 'Account',
     items: [
       { href: '/points', label: 'Points & History', icon: Coins },
       { href: '/profile', label: 'Profile', icon: UserRound },
-      { href: '/author', label: 'Author Profile', icon: PenSquare },
     ],
   },
 ]

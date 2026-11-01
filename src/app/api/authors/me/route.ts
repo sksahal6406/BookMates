@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { handleApiError } from "@/lib/api/http-error"
+import { HttpError, handleApiError } from "@/lib/api/http-error"
 import { getSessionUser } from "@/lib/auth/session"
 import { getAuthorByUserId, updateOwnAuthorProfile, uploadAuthorPhoto } from "@/lib/api/authors"
 import { authorUpdateSchema } from "@/lib/authors/schema"
@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest) {
 
     const raw: Record<string, unknown> = {}
     const displayName = formData.get("displayName")
-    if (displayName !== null && displayName !== "") raw.displayName = displayName
+    if (displayName !== null) raw.displayName = displayName
     const bio = formData.get("bio")
     if (bio !== null) raw.bio = bio
     const area = formData.get("area")
@@ -40,7 +40,13 @@ export async function PATCH(request: NextRequest) {
     const genres = formData.getAll("genres")
     if (genres.length > 0) raw.genres = genres
     const linksRaw = formData.get("links")
-    if (linksRaw) raw.links = JSON.parse(String(linksRaw))
+    if (linksRaw) {
+      try {
+        raw.links = JSON.parse(String(linksRaw))
+      } catch {
+        throw new HttpError("Links must be valid JSON", 400)
+      }
+    }
 
     const parsed = authorUpdateSchema.parse(raw)
 

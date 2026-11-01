@@ -34,6 +34,7 @@ export function AuthorProfileEditor({
   const [genres, setGenres] = useState<string[]>(author.genres)
   const [photo, setPhoto] = useState<File | null>(null)
   const [saved, setSaved] = useState(false)
+  const [nameError, setNameError] = useState<string | null>(null)
   const update = useUpdateAuthorProfile()
 
   function toggle(list: string[], setList: (v: string[]) => void, value: string, max: number) {
@@ -45,6 +46,12 @@ export function AuthorProfileEditor({
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setSaved(false)
+
+    if (!displayName.trim()) {
+      setNameError('Your name is required.')
+      return
+    }
+    setNameError(null)
 
     const formData = new FormData()
     formData.set('displayName', displayName)
@@ -66,7 +73,14 @@ export function AuthorProfileEditor({
     <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-border bg-card p-5">
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
-        <input className={inputClass} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} />
+        <input
+          className={inputClass}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          maxLength={100}
+          required
+        />
+        {nameError && <span className="mt-1 block text-sm text-accent">{nameError}</span>}
       </label>
 
       <label className="block">

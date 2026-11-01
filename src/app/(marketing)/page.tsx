@@ -115,10 +115,10 @@ export default function Home() {
             </p>
             <div className="mt-9 flex items-center justify-center lg:justify-start">
               <Link
-                href="/auth/signup"
+                href="/find-books"
                 className="rounded-full bg-secondary px-8 py-3.5 text-base font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors w-full sm:w-auto text-center"
               >
-                Start Borrowing — Free
+                Find Your Book Now! 
               </Link>
             </div>
 
@@ -175,7 +175,7 @@ export default function Home() {
 
       <section className="px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <Reveal className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div
               className="rounded-3xl bg-card border border-border p-7 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
               style={{ transform: "rotate(-1.5deg)" }}
@@ -264,6 +264,35 @@ export default function Home() {
                 Earn bonus points every time you lend a book — the more you
                 share, the more you can borrow.
               </p>
+            </div>
+
+            <div
+              className="block rounded-3xl bg-card border border-border p-7 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
+              style={{ transform: "rotate(1.5deg)" }}
+            >
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary/10 text-secondary">
+                <svg
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"
+                  />
+                </svg>
+              </div>
+              <h3 className="font-display text-lg font-semibold text-foreground">
+                Meet Local Authors
+              </h3>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Browse Ahmedabad&apos;s authors, poets and storytellers — or
+                get listed yourself and let readers reach out to you.
+              </p>
+             
             </div>
           </div>
         </Reveal>

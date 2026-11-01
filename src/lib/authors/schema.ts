@@ -2,11 +2,20 @@
 // these schemas with the API routes (mirrors src/lib/books/schema.ts).
 
 import { z } from "zod"
-import { LANGUAGE_OPTIONS, WORK_TYPE_OPTIONS } from "./options"
+import { GENRE_OPTIONS, LANGUAGE_OPTIONS, WORK_TYPE_OPTIONS } from "./options"
 
 export const MAX_LANGUAGES = 5
 export const MAX_GENRES = 5
 export const MAX_LINKS = 5
+
+/** Array of values from a fixed vocabulary: capped length, no repeats. */
+function uniqueArray<T extends z.ZodType<string>>(item: T, max: number) {
+  return z
+    .array(item)
+    .max(max)
+    .refine((values) => new Set(values).size === values.length, "Duplicate entries are not allowed")
+    .default([])
+}
 
 /** A single social/external link: a label ("Instagram", "Website") plus a URL. */
 export const authorLinkSchema = z.object({
@@ -18,8 +27,8 @@ export const authorApplicationSchema = z.object({
   displayName: z.string().trim().min(1, "Name is required").max(100),
   bio: z.string().trim().max(2000).optional(),
   area: z.string().trim().max(120).optional(),
-  languages: z.array(z.string().trim().min(1)).max(MAX_LANGUAGES).default([]),
-  genres: z.array(z.string().trim().min(1)).max(MAX_GENRES).default([]),
+  languages: uniqueArray(z.enum(LANGUAGE_OPTIONS), MAX_LANGUAGES),
+  genres: uniqueArray(z.enum(GENRE_OPTIONS), MAX_GENRES),
   links: z.array(authorLinkSchema).max(MAX_LINKS).default([]),
 })
 

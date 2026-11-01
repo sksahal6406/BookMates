@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Compass, Library, Star } from 'lucide-react'
+import { ArrowRight, BookOpen, Compass, Feather, Library, Star } from 'lucide-react'
 import { useSession } from '@/components/auth/SessionProvider'
 
 export default function ShelfPage() {
@@ -59,6 +59,19 @@ export default function ShelfPage() {
           <p className="mt-1 text-sm text-muted-foreground">Earn lending points while your books find new readers.</p>
           <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
             Add a book <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+        <Link
+          href="/browse-authors"
+          className="group rounded-2xl border border-border bg-card p-6 transition-colors hover:bg-muted sm:col-span-2"
+        >
+          <Feather className="h-6 w-6 text-primary" aria-hidden />
+          <h2 className="mt-4 font-display text-xl font-semibold">Meet Ahmedabad authors</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Browse local authors, poets and storytellers — and reach out to them directly.
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
+            Browse authors <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
       </div>
