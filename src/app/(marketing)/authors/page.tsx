@@ -5,10 +5,26 @@ import { authorDirectoryQuerySchema } from "@/lib/authors/schema"
 import { AuthorCard } from "@/components/authors/AuthorCard"
 import { DirectoryFilters } from "@/components/authors/DirectoryFilters"
 
+const DESCRIPTION =
+  "Discover local authors in Ahmedabad — browse bios, works and where to read or buy them, and reach out directly through BookMates."
+
 export const metadata: Metadata = {
-  title: "Ahmedabad Authors | BookMates",
-  description:
-    "Discover local authors in Ahmedabad — browse bios, works and where to read or buy them, and reach out directly through BookMates.",
+  title: "Ahmedabad Authors",
+  description: DESCRIPTION,
+  alternates: {
+    canonical: "/authors",
+  },
+  openGraph: {
+    title: "Ahmedabad Authors | BookMates",
+    description: DESCRIPTION,
+    type: "website",
+    url: "/authors",
+  },
+  twitter: {
+    card: "summary",
+    title: "Ahmedabad Authors | BookMates",
+    description: DESCRIPTION,
+  },
 }
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -30,8 +46,30 @@ export default async function AuthorsDirectoryPage({
 
   const { authors, hasMore } = await getPublicAuthors(filters)
 
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "")
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: "Ahmedabad Authors",
+            url: `${appUrl}/authors`,
+            mainEntity: {
+              "@type": "ItemList",
+              itemListElement: authors.map((author, index) => ({
+                "@type": "ListItem",
+                position: index + 1,
+                url: `${appUrl}/authors/${author.slug}`,
+                name: author.displayName,
+              })),
+            },
+          }),
+        }}
+      />
       <header className="max-w-2xl">
         <h1 className="font-display text-4xl font-semibold text-foreground sm:text-5xl">
           Ahmedabad Authors

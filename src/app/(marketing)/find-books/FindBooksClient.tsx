@@ -22,12 +22,21 @@ function boundsOfBooks(books: PublicBookPin[]): MapBounds | null {
   }
 }
 
-export function FindBooksClient() {
+export function FindBooksClient({
+  initialBooks,
+  initialAreas,
+}: {
+  /** Server-fetched citywide snapshot — rendered as a static list below the
+   * map so crawlers (and no-JS visitors) see real books, not just a map
+   * shell. Not wired to the interactive map/viewport state. */
+  initialBooks: PublicBookPin[]
+  initialAreas: string[]
+}) {
   const [viewport, setViewport] = useState<MapBounds | null>(null)
   const [area, setArea] = useState<string | undefined>(undefined)
   const [selected, setSelected] = useState<PublicBookPin | null>(null)
 
-  const areasQuery = usePublicBookAreas()
+  const areasQuery = usePublicBookAreas(initialAreas)
   const booksQuery = usePublicBooks(viewport, area)
   const books = useMemo(() => booksQuery.data?.books ?? [], [booksQuery.data])
 
@@ -111,6 +120,23 @@ export function FindBooksClient() {
         <p className="mt-4 text-sm text-muted-foreground">
           No books listed here yet — try the whole city, or a different area.
         </p>
+      )}
+
+      {initialBooks.length > 0 && (
+        <section className="mt-16">
+          <h2 className="font-display text-2xl font-semibold text-foreground">
+            Books available in Ahmedabad
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A snapshot of what&apos;s listed right now — pan the map above for books near a
+            specific spot.
+          </p>
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {initialBooks.map((book) => (
+              <PublicBookCard key={book.id} book={book} />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   )

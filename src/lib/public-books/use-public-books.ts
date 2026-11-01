@@ -50,9 +50,10 @@ export function usePublicBooks(bounds: MapBounds | null, area?: string) {
   })
 }
 
-export function usePublicBookAreas() {
+export function usePublicBookAreas(initialAreas?: string[]) {
   return useQuery({
     queryKey: ['public-book-areas'] as const,
+    initialData: initialAreas ? { areas: initialAreas } : undefined,
     queryFn: async (): Promise<PublicBookAreasResponse> => {
       const res = await fetch('/api/books/public/areas')
       if (!res.ok) throw new Error('Could not load areas')
