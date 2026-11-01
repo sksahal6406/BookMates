@@ -27,6 +27,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 Find a book
               </Link>
               <Link
+                href="/authors"
+                className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              >
+                Authors
+              </Link>
+              <Link
                 href="/contact"
                 className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               >
@@ -58,6 +64,13 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 className="w-full rounded-full px-4 py-2 text-center text-sm font-medium text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
               >
                 Find a book
+              </Link>
+              <Link
+                href="/authors"
+                onClick={() => setMenuOpen(false)}
+                className="w-full rounded-full px-4 py-2 text-center text-sm font-medium text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+              >
+                Authors
               </Link>
               <Link
                 href="/contact"
@@ -110,6 +123,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 className="text-sm text-secondary-foreground hover:text-secondary-foreground/80 transition-colors"
               >
                 Find a book
+              </Link>
+              <Link
+                href="/authors"
+                className="text-sm text-secondary-foreground hover:text-secondary-foreground/80 transition-colors"
+              >
+                Ahmedabad Authors
               </Link>
               <Link
                 href="/contact"

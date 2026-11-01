@@ -95,6 +95,11 @@ model UserProfile {
   email          String    @unique
   passwordHash   String?   @map("password_hash")
   emailVerified  Boolean   @default(false) @map("email_verified")
+  // Grants access to /admin/*. Set manually via Prisma Studio — there is no
+  // self-serve way to become an admin. Every admin route re-checks this from
+  // the DB (src/lib/auth/admin.ts); it is never trusted from a client flag or
+  // JWT claim.
+  isAdmin        Boolean   @default(false) @map("is_admin")
   name           String?
   avatarUrl      String?   @map("avatar_url")
   bio            String?
@@ -138,6 +143,8 @@ model UserProfile {
   feedback             Feedback[]
   referredBy     UserProfile?  @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
   referrals      UserProfile[] @relation("Referrals")
+  author               Author?
+  authorMessagesSent   AuthorMessage[]
 
   @@map("user_profiles")
 }
@@ -442,4 +449,95 @@ model Feedback {
 
   @@index([userId])
   @@map("feedback")
+}
+
+enum AuthorStatus {
+  pending
+  approved
+  rejected
+  unpublished
+}
+
+enum WorkType {
+  book
+  article
+  poem
+  story
+  other
+}
+
+enum MessageDeliveryStatus {
+  sent
+  failed
+}
+
+// Ahmedabad Authors: a public, SEO-indexable directory of local authors,
+// separate from the borrowing side of the product. One user has at most one
+// author profile (userId is unique). Only `status: approved` rows are ever
+// shown on a public page — see getPublicAuthors/getPublicAuthorBySlug in
+// src/lib/api/authors.ts, the one chokepoint that enforces this.
+model Author {
+  id              String       @id @default(cuid())
+  userId          String       @unique @map("user_id")
+  slug            String       @unique
+  displayName     String       @map("display_name")
+  bio             String?
+  photo           String?
+  area            String?
+  languages       String[]
+  genres          String[]
+  links           Json?
+  status          AuthorStatus @default(pending)
+  rejectionReason String?      @map("rejection_reason")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  user     UserProfile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  works    Work[]
+  messages AuthorMessage[]
+
+  @@index([status])
+  @@map("authors")
+}
+
+model Work {
+  id          String   @id @default(cuid())
+  authorId    String   @map("author_id")
+  type        WorkType
+  title       String
+  cover       String?
+  description String?
+  year        Int?
+  externalUrl String   @map("external_url")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  author   Author          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  messages AuthorMessage[]
+
+  @@index([authorId])
+  @@map("works")
+}
+
+// A reader's message to an author, relayed by email so the author's address
+// never reaches the reader (src/lib/api/authors.ts: sendAuthorContactMessage
+// looks the email up server-side only). Kept here as a log for abuse spotting
+// (src/app/(app)/admin/messages) even after the email is sent.
+model AuthorMessage {
+  id             String                @id @default(cuid())
+  authorId       String                @map("author_id")
+  fromUserId     String                @map("from_user_id")
+  workId         String?               @map("work_id")
+  message        String
+  deliveryStatus MessageDeliveryStatus @map("delivery_status")
+  createdAt      DateTime              @default(now()) @map("created_at")
+
+  author   Author      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  fromUser UserProfile @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  work     Work?       @relation(fields: [workId], references: [id], onDelete: SetNull)
+
+  @@index([authorId])
+  @@index([fromUserId])
+  @@map("author_messages")
 }
