@@ -131,13 +131,16 @@ function SignupContent() {
   const searchParams = useSearchParams()
   const { addToast } = useToast()
   const { profile, loading: sessionLoading } = useSession()
+  // Lets a logged-out visitor land back on a specific page after signing up
+  // — e.g. the public Find a Book map's "Borrow this book" button.
+  const redirectTo = searchParams.get('redirectTo') || '/shelf'
 
   // Already signed in — skip the signup form.
   useEffect(() => {
     if (!sessionLoading && profile) {
-      router.replace('/shelf')
+      router.replace(redirectTo)
     }
-  }, [sessionLoading, profile, router])
+  }, [sessionLoading, profile, redirectTo, router])
 
   const [referralCode, setReferralCode] = useState(() => readInitialReferralCode(searchParams))
   const [showReferralField, setShowReferralField] = useState(referralCode.length > 0)
@@ -198,7 +201,7 @@ function SignupContent() {
         description: 'Check your email to verify your account',
         variant: 'success',
       })
-      router.push('/shelf')
+      router.push(redirectTo)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Signup failed'
       setError(message)
@@ -254,7 +257,7 @@ function SignupContent() {
         // ignore — best-effort cleanup only
       }
       addToast({ title: 'Account created!', description: 'Welcome to BookMates', variant: 'success' })
-      router.push('/shelf')
+      router.push(redirectTo)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Invalid or expired code'
       setError(message)
