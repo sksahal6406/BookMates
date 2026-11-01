@@ -21,6 +21,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             </Link>
             <nav className="hidden sm:flex items-center gap-4">
               <Link
+                href="/find-books"
+                className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+              >
+                Find a book
+              </Link>
+              <Link
                 href="/authors"
                 className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               >
@@ -52,6 +58,13 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
           {menuOpen && (
             <nav className="sm:hidden flex flex-col gap-2 px-5 pb-5 pt-1">
+              <Link
+                href="/find-books"
+                onClick={() => setMenuOpen(false)}
+                className="w-full rounded-full px-4 py-2 text-center text-sm font-medium text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+              >
+                Find a book
+              </Link>
               <Link
                 href="/authors"
                 onClick={() => setMenuOpen(false)}
@@ -104,6 +117,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 className="text-sm text-secondary-foreground hover:text-secondary-foreground/80 transition-colors"
               >
                 Sign up
+              </Link>
+              <Link
+                href="/find-books"
+                className="text-sm text-secondary-foreground hover:text-secondary-foreground/80 transition-colors"
+              >
+                Find a book
               </Link>
               <Link
                 href="/authors"

@@ -22,12 +22,15 @@ import { CONDITION_LABELS, type NearbyBook } from '@/lib/discover/types'
 import { useMyTransactions, useRequestBorrow } from '@/lib/transactions/use-transactions'
 import { BookReviews } from '@/components/reviews/BookReviews'
 import { MIN_POINTS_TO_BORROW } from '@/lib/points/rules'
+import { LocationGate } from '@/components/discover/LocationGate'
+import { ManualLocationPicker } from '@/components/discover/ManualLocationPicker'
 
 export default function BookDetailPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId } = use(params)
   const { profile } = useSession()
-  const { location } = useUserLocation()
+  const { location, status, error, requestDeviceLocation, setManualLocation } = useUserLocation()
   const [activePhoto, setActivePhoto] = useState(0)
+  const [showPicker, setShowPicker] = useState(false)
   const requestBorrow = useRequestBorrow()
   const myTransactions = useMyTransactions('borrower')
 
@@ -78,7 +81,29 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
         Back to Discover
       </Link>
 
-      {query.isPending ? (
+      {!location ? (
+        // A visitor can land here directly (e.g. straight from signup, via
+        // the public Find a Book map) without ever having gone through
+        // Discover's own location gate — ask here too, instead of leaving
+        // the query disabled forever.
+        <>
+          <LocationGate
+            status={status}
+            error={error}
+            onUseDevice={requestDeviceLocation}
+            onSetManually={() => setShowPicker(true)}
+          />
+          {showPicker && (
+            <ManualLocationPicker
+              onConfirm={(next, label) => {
+                setManualLocation(next, label)
+                setShowPicker(false)
+              }}
+              onCancel={() => setShowPicker(false)}
+            />
+          )}
+        </>
+      ) : query.isPending ? (
         <div className="grid gap-8 sm:grid-cols-[260px_1fr]">
           <div className="h-80 animate-pulse rounded-2xl bg-muted" />
           <div className="space-y-3">

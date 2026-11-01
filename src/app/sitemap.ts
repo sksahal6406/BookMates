@@ -35,5 +35,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.5,
     })),
+    // Public, no-login map of listed books — an onboarding/growth page, so
+    // unlike /discover (the logged-in equivalent, deliberately excluded in
+    // robots.ts) it's meant to be indexed.
+    { url: `${APP_URL}/find-books`, lastModified: now, changeFrequency: "daily", priority: 0.6 },
   ]
 }
